@@ -43,6 +43,12 @@ async function main() {
   await prisma.employeePermission.deleteMany();
   await prisma.leaveApplication.deleteMany();
   await prisma.leaveAllocation.deleteMany();
+  await prisma.timesheet.deleteMany();
+  await prisma.attendanceRequest.deleteMany();
+  await prisma.shiftRequest.deleteMany();
+  await prisma.shiftScheduleAssignment.deleteMany();
+  await prisma.shiftAssignment.deleteMany();
+  await prisma.shiftSchedule.deleteMany();
   await prisma.manualAttendanceEntry.deleteMany();
   await prisma.attendance.deleteMany();
   await prisma.employeeCheckin.deleteMany();
@@ -200,16 +206,38 @@ async function main() {
     });
   }
 
-  // 7. Exact 5 NMU Shift Types
+  // 7. Exact 5 NMU Shift Types with Roster Colors
   const shiftDefs = [
-    { name: "حضور من 9 ل 4", startTime: "09:00", endTime: "16:00", lateGraceMinutes: 15, earlyExitGraceMinutes: 10, is24Hour: false },
-    { name: "فترة من 9 الي 3", startTime: "09:00", endTime: "15:00", lateGraceMinutes: 15, earlyExitGraceMinutes: 10, is24Hour: false },
-    { name: "فترة من 9 ل 2", startTime: "09:00", endTime: "14:00", lateGraceMinutes: 15, earlyExitGraceMinutes: 10, is24Hour: false },
-    { name: "ساعه الرضاعه فتره من 9 ل 3", startTime: "09:00", endTime: "15:00", lateGraceMinutes: 15, earlyExitGraceMinutes: 15, is24Hour: false },
-    { name: "وردية 24 ساعة (أمن وحراسة)", startTime: "09:00", endTime: "08:50", lateGraceMinutes: 20, earlyExitGraceMinutes: 15, is24Hour: true },
+    { name: "حضور من 9 ل 4", startTime: "09:00", endTime: "16:00", color: "#931A23", lateGraceMinutes: 15, earlyExitGraceMinutes: 10, is24Hour: false },
+    { name: "فترة من 9 الي 3", startTime: "09:00", endTime: "15:00", color: "#0F2239", lateGraceMinutes: 15, earlyExitGraceMinutes: 10, is24Hour: false },
+    { name: "فترة من 9 ل 2", startTime: "09:00", endTime: "14:00", color: "#008B9B", lateGraceMinutes: 15, earlyExitGraceMinutes: 10, is24Hour: false },
+    { name: "ساعه الرضاعه فتره من 9 ل 3", startTime: "09:00", endTime: "15:00", color: "#1F7A4D", lateGraceMinutes: 15, earlyExitGraceMinutes: 15, is24Hour: false },
+    { name: "وردية 24 ساعة (أمن وحراسة)", startTime: "09:00", endTime: "08:50", color: "#B45309", lateGraceMinutes: 20, earlyExitGraceMinutes: 15, is24Hour: true },
   ];
   for (const s of shiftDefs) {
-    await prisma.shiftType.upsert({ where: { name: s.name }, update: {}, create: s });
+    await prisma.shiftType.upsert({
+      where: { name: s.name },
+      update: { color: s.color },
+      create: s,
+    });
+  }
+
+  // Official Egyptian National Holidays (Reference Calendar — zero dummy employee data)
+  const holidayDefs = [
+    { date: "2026-07-23", description: "عيد ثورة 23 يوليو" },
+    { date: "2026-10-06", description: "عيد القوات المسلحة (6 أكتوبر)" },
+    { date: "2027-01-07", description: "عيد الميلاد المجيد" },
+    { date: "2027-01-25", description: "عيد الشرطة وثورة 25 يناير" },
+    { date: "2027-04-25", description: "عيد تحرير سيناء" },
+    { date: "2027-05-01", description: "عيد العمال" },
+    { date: "2027-06-30", description: "ذكرى ثورة 30 يونيو" },
+  ];
+  for (const h of holidayDefs) {
+    await prisma.holiday.upsert({
+      where: { date: h.date },
+      update: { description: h.description },
+      create: { date: h.date, description: h.description, fiscalYear: "2026-2027" },
+    });
   }
 
   // 8. Leave Types & Penalty Types (Master Rules only)

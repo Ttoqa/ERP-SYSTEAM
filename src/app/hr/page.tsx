@@ -16,7 +16,6 @@ import {
   XCircle,
   Search,
   Send,
-  Fingerprint,
   FileSpreadsheet,
   Briefcase,
   TrendingUp,
@@ -24,16 +23,6 @@ import {
   Receipt,
   Scale,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Legend,
-} from "recharts";
 import * as XLSX from "xlsx";
 import { NmuShell } from "@/components/NmuShell";
 import { PageBanner } from "@/components/PageBanner";
@@ -46,12 +35,8 @@ import {
   PrintHeader,
   Toast,
 } from "@/components/UiPrimitives";
-import {
-  formatEGP,
-  EMPLOYMENT_TYPE_LABELS,
-  ATTENDANCE_STATUS_LABELS,
-  PERMISSION_STATUS_LABELS,
-} from "@/lib/format";
+import { formatEGP, EMPLOYMENT_TYPE_LABELS, ATTENDANCE_STATUS_LABELS, PERMISSION_STATUS_LABELS } from "@/lib/format";
+import { ShiftAttendanceWorkspace } from "@/components/hr/ShiftAttendanceWorkspace";
 
 type HrWorkspaceId =
   | "hr"
@@ -96,7 +81,7 @@ const WS_META: Record<HrWorkspaceId, { title: string; breadcrumb: string; subtit
   "shift-attendance": {
     title: "الحضور والانصراف (Shift & Attendance)",
     breadcrumb: "الموارد البشرية / الحضور والانصراف",
-    subtitle: "الورديات الخمسة للجامعة، بصمات الأجهزة (Employee Checkin)، وسجل الحضور اليومي",
+    subtitle: "مطابق بالكامل لـ Intlaq ERP: الورديات (6)، الحضور (5)، ساعات العمل، Roster، والتقارير الخمسة",
     badge: "Shift & Attendance",
   },
   "expense-claims": {
@@ -197,7 +182,6 @@ function HrWorkspacesInner() {
   const [empModal, setEmpModal] = useState(false);
   const [statementEmp, setStatementEmp] = useState<any>(null);
   const [slipModal, setSlipModal] = useState<any>(null);
-  const [checkinModal, setCheckinModal] = useState(false);
   const [permModal, setPermModal] = useState(false);
   const [leaveModal, setLeaveModal] = useState(false);
   const [manualModal, setManualModal] = useState(false);
@@ -230,13 +214,6 @@ function HrWorkspacesInner() {
     baseSalary: "9500",
     socialInsuranceNo: "",
     joiningDate: "2026-12-28",
-  });
-
-  const [checkinForm, setCheckinForm] = useState({
-    employeeId: "",
-    logType: "IN",
-    timestamp: "2026-12-28 09:00:00",
-    deviceId: "ZK-MAIN-GATE-01",
   });
 
   const [permForm, setPermForm] = useState({
@@ -285,10 +262,10 @@ function HrWorkspacesInner() {
   const [postPayrollToGL, setPostPayrollToGL] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const notify = (msg: string, tone: "navy" | "success" | "danger" = "success") => {
+  const notify = useCallback((msg: string, tone: "navy" | "success" | "danger" = "success") => {
     setToast({ msg, tone });
     setTimeout(() => setToast(null), 4000);
-  };
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -349,22 +326,6 @@ function HrWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setEmpModal(false);
     notify(`تم تسجيل الموظف ${out.employee.fullName} بنجاح`);
-    loadData();
-  }
-
-  async function handleCreateCheckin(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    const res = await fetch("/api/hr/attendance", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "CHECKIN", ...checkinForm }),
-    });
-    const out = await res.json();
-    setSubmitting(false);
-    if (!res.ok) return notify(out.error || "خطأ", "danger");
-    setCheckinModal(false);
-    notify("تم تسجيل البصمة وتحديث سجل الحضور تلقائياً");
     loadData();
   }
 
@@ -811,122 +772,9 @@ function HrWorkspacesInner() {
             </div>
           )}
 
-          {/* 5. الحضور والانصراف (Shift & Attendance) */}
+          {/* 5. الحضور والانصراف (Shift & Attendance — 100% Parity with erp.nmu.edu.eg) */}
           {ws === "shift-attendance" && (
-            <div className="space-y-6">
-              <div className="nmu-card p-5">
-                <SectionHeader
-                  title="إحصائيات الحضور اليومي (Attendance Count)"
-                  icon={Clock}
-                  actions={
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCheckinForm((f) => ({ ...f, employeeId: data.employees[0]?.id || "" }));
-                        setCheckinModal(true);
-                      }}
-                      className="nmu-btn-primary"
-                    >
-                      <Fingerprint className="w-4 h-4" />
-                      <span>تسجيل بصمة (Employee Checkin)</span>
-                    </button>
-                  }
-                />
-                <div className="h-[240px] w-full" dir="ltr">
-                  {data.attendanceTrend.length === 0 ? (
-                    <div dir="rtl" className="h-full flex items-center justify-center rounded-[8px] bg-[#F8FAFC] border border-dashed border-[#DCE2EB] text-[13px] text-[#6B7787]">
-                      لا توجد سجلات حضور مسجلة بعد — ابدأ بتسجيل الموظفين وبصمات الحضور من الأعلى
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.attendanceTrend}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E8ECF2" />
-                        <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} />
-                        <Tooltip />
-                        <Legend />
-                        <Bar dataKey="present" name="حاضر" fill="#1F7A4D" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="late" name="متأخر" fill="#B45309" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="leave" name="إجازة" fill="#008B9B" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="absent" name="غائب" fill="#931A23" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              </div>
-
-              {/* 5 Exact NMU Shifts */}
-              <div className="nmu-card p-5">
-                <SectionHeader title="الورديات المعتمدة بالجامعة (Shift Types)" icon={Clock} />
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[12.5px]">
-                    <thead>
-                      <tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]">
-                        <th className="text-right py-2.5 px-4 font-bold">اسم الوردية</th>
-                        <th className="text-right py-2.5 px-4 font-bold">البداية</th>
-                        <th className="text-right py-2.5 px-4 font-bold">النهاية</th>
-                        <th className="text-right py-2.5 px-4 font-bold">سماح التأخر</th>
-                        <th className="text-right py-2.5 px-4 font-bold">النوع</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8ECF2]">
-                      {data.shifts.map((s: any) => (
-                        <tr key={s.id}>
-                          <td className="py-2.5 px-4 font-bold text-[#0F2239]">{s.name}</td>
-                          <td className="py-2.5 px-4 font-mono">{s.startTime}</td>
-                          <td className="py-2.5 px-4 font-mono">{s.endTime}</td>
-                          <td className="py-2.5 px-4">{s.lateGraceMinutes} دقيقة</td>
-                          <td className="py-2.5 px-4">
-                            <StatusBadge tone={s.is24Hour ? "warning" : "info"}>
-                              {s.is24Hour ? "24 ساعة" : "صباحية"}
-                            </StatusBadge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Recent Attendance Log */}
-              <div className="nmu-card p-5">
-                <SectionHeader title="سجل الحضور والانصراف (Attendance)" icon={Fingerprint} />
-                <div className="overflow-x-auto">
-                  <table className="w-full text-[12.5px]">
-                    <thead>
-                      <tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]">
-                        <th className="text-right py-2.5 px-4 font-bold">التاريخ</th>
-                        <th className="text-right py-2.5 px-4 font-bold">الموظف</th>
-                        <th className="text-right py-2.5 px-4 font-bold">الحالة</th>
-                        <th className="text-right py-2.5 px-4 font-bold">الحضور</th>
-                        <th className="text-right py-2.5 px-4 font-bold">الانصراف</th>
-                        <th className="text-right py-2.5 px-4 font-bold">مرجع الإذن</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E8ECF2]">
-                      {data.attendances.length === 0 ? (
-                        <tr><td colSpan={6} className="py-7 text-center text-[#6B7787]">لا توجد سجلات حضور مسجلة حالياً.</td></tr>
-                      ) : (
-                        data.attendances.slice(0, 30).map((a: any) => (
-                          <tr key={a.id}>
-                            <td className="py-2.5 px-4 font-mono">{a.date}</td>
-                            <td className="py-2.5 px-4 font-bold">{a.employee?.fullName}</td>
-                            <td className="py-2.5 px-4">
-                              <StatusBadge tone={a.status === "PRESENT" ? "success" : a.status === "ABSENT" ? "danger" : "info"}>
-                                {ATTENDANCE_STATUS_LABELS[a.status] || a.status}
-                              </StatusBadge>
-                            </td>
-                            <td className="py-2.5 px-4 font-mono">{a.checkInTime || "—"}</td>
-                            <td className="py-2.5 px-4 font-mono">{a.checkOutTime || "—"}</td>
-                            <td className="py-2.5 px-4">{a.permissionCode || "—"}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+            <ShiftAttendanceWorkspace onNotify={(m, t) => notify(m, t || "success")} />
           )}
 
           {/* 6. المستحقات المالية (Expense Claims) */}
@@ -1516,25 +1364,6 @@ function HrWorkspacesInner() {
             </div>
           </div>
         )}
-      </Modal>
-
-      <Modal open={checkinModal} onClose={() => setCheckinModal(false)} title="تسجيل بصمة (Employee Checkin)">
-        <form onSubmit={handleCreateCheckin} className="space-y-4">
-          <FieldLabel label="الموظف" required>
-            <select value={checkinForm.employeeId} onChange={(e) => setCheckinForm({ ...checkinForm, employeeId: e.target.value })} className="nmu-input" required>
-              {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-            </select>
-          </FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="النوع"><select value={checkinForm.logType} onChange={(e) => setCheckinForm({ ...checkinForm, logType: e.target.value })} className="nmu-input"><option value="IN">دخول (IN)</option><option value="OUT">انصراف (OUT)</option></select></FieldLabel>
-            <FieldLabel label="جهاز البصمة"><input value={checkinForm.deviceId} onChange={(e) => setCheckinForm({ ...checkinForm, deviceId: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
-          </div>
-          <FieldLabel label="التوقيت"><input dir="ltr" value={checkinForm.timestamp} onChange={(e) => setCheckinForm({ ...checkinForm, timestamp: e.target.value })} className="nmu-input text-left font-mono" required /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setCheckinModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
       </Modal>
 
       <Modal open={permModal} onClose={() => setPermModal(false)} title="طلب إذن حضور / انصراف جديد">

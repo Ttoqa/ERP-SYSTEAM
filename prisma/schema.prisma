@@ -115,15 +115,28 @@ model EmployeeGrade {
 }
 
 model ShiftType {
-  id                    String       @id @default(cuid())
-  name                  String       @unique
-  startTime             String // HH:mm
-  endTime               String // HH:mm
-  lateGraceMinutes      Int          @default(15)
-  earlyExitGraceMinutes Int          @default(10)
-  is24Hour              Boolean      @default(false)
-  employees             Employee[]
-  attendances           Attendance[]
+  id                       String            @id @default(cuid())
+  name                     String            @unique
+  startTime                String // HH:mm
+  endTime                  String // HH:mm
+  color                    String            @default("#931A23")
+  holidayList              String            @default("عطلات مصر الرسمية 2026-2027")
+  enableAutoAttendance     Boolean           @default(true)
+  determineCheckinMode     String            @default("ALTERNATING") // ALTERNATING | LOG_TYPE
+  workingHoursCalcBase     String            @default("FIRST_LAST") // FIRST_LAST | EVERY_VALID
+  beginCheckinBeforeMins   Int               @default(60)
+  allowCheckoutAfterMins   Int               @default(60)
+  halfDayThresholdHours    Float             @default(4)
+  absentThresholdHours     Float             @default(2)
+  lateGraceMinutes         Int               @default(15)
+  earlyExitGraceMinutes    Int               @default(10)
+  is24Hour                 Boolean           @default(false)
+  lastSyncOfCheckin        String?
+  employees                Employee[]
+  attendances              Attendance[]
+  shiftAssignments         ShiftAssignment[]
+  shiftSchedules           ShiftSchedule[]
+  shiftRequests            ShiftRequest[]
 }
 
 model Employee {
@@ -182,6 +195,105 @@ model Employee {
   custodyFromTransfers  CustodyTransfer[]       @relation("CustodyFromEmployee")
   custodyToTransfers    CustodyTransfer[]       @relation("CustodyToEmployee")
   assignedAssets        Asset[]
+  shiftAssignments      ShiftAssignment[]
+  shiftScheduleAssigns  ShiftScheduleAssignment[]
+  shiftRequests         ShiftRequest[]
+  attendanceRequests    AttendanceRequest[]
+  timesheets            Timesheet[]
+}
+
+model ShiftAssignment {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  employeeId    String
+  employee      Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftId       String
+  shift         ShiftType @relation(fields: [shiftId], references: [id])
+  shiftLocation String?
+  startDate     String
+  endDate       String?
+  status        String    @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt     DateTime  @default(now())
+}
+
+model ShiftSchedule {
+  id           String                    @id @default(cuid())
+  name         String                    @unique
+  shiftId      String
+  shift        ShiftType                 @relation(fields: [shiftId], references: [id])
+  frequency    String                    @default("EVERY_WEEK") // EVERY_WEEK, EVERY_2_WEEKS, EVERY_MONTH
+  repeatOnDays String                    @default("السبت,الأحد,الإثنين,الثلاثاء,الأربعاء,الخميس")
+  createdAt    DateTime                  @default(now())
+  assignments  ShiftScheduleAssignment[]
+}
+
+model ShiftScheduleAssignment {
+  id                String        @id @default(cuid())
+  code              String        @unique
+  employeeId        String
+  employee          Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftScheduleId   String
+  shiftSchedule     ShiftSchedule @relation(fields: [shiftScheduleId], references: [id])
+  enabled           Boolean       @default(true)
+  createShiftsAfter String?
+  createdAt         DateTime      @default(now())
+}
+
+model ShiftRequest {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftId      String
+  shift        ShiftType @relation(fields: [shiftId], references: [id])
+  fromDate     String
+  toDate       String
+  approverName String?
+  status       String    @default("DRAFT") // DRAFT, APPROVED, REJECTED
+  reason       String?
+  createdAt    DateTime  @default(now())
+}
+
+model AttendanceRequest {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  employeeId   String
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  fromDate     String
+  toDate       String
+  halfDay      Boolean  @default(false)
+  halfDayDate  String?
+  reason       String   @default("ON_DUTY") // WORK_FROM_HOME, ON_DUTY
+  explanation  String?
+  isPaid       Boolean  @default(true) // NMU custom_paid field!
+  status       String   @default("OPEN") // OPEN, APPROVED, REJECTED
+  createdAt    DateTime @default(now())
+}
+
+model Timesheet {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project       String   @default("أعمال إدارية وأكاديمية")
+  activityType  String   @default("تنفيذ مهام")
+  date          String
+  fromTime      String   @default("09:00")
+  toTime        String   @default("16:00")
+  hours         Float    @default(7)
+  hourlyRate    Float    @default(150)
+  billingAmount Float    @default(1050)
+  costingAmount Float    @default(700)
+  status        String   @default("SUBMITTED") // DRAFT, SUBMITTED, BILLED
+  remarks       String?
+  createdAt     DateTime @default(now())
+}
+
+model Holiday {
+  id          String @id @default(cuid())
+  date        String @unique
+  description String
+  fiscalYear  String @default("2026-2027")
 }
 
 model EmployeeCheckin {
