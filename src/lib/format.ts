@@ -46,12 +46,14 @@ export const PROCUREMENT_METHOD_LABELS: Record<string, string> = {
 };
 
 export const STOCK_ENTRY_TYPE_LABELS: Record<string, string> = {
-  MATERIAL_RECEIPT: "إذن إضافة مخزني",
-  MATERIAL_ISSUE: "إذن صرف مخزني",
-  MATERIAL_TRANSFER: "تحويل بين المخازن",
-  CUSTODY_RETURN: "إذن ارتجاع عُهدة",
+  MATERIAL_RECEIPT: "إذن إضافة",
+  MATERIAL_ISSUE: "إذن صرف",
+  MATERIAL_TRANSFER: "نقل أصناف",
+  CUSTODY_RETURN: "إرجاع عهدة",
   STOCK_RECONCILIATION: "تسوية وجرد مخزني",
 };
+
+export const ITEM_STATUS_OPTIONS = ["جديد", "مستعمل", "تالف"] as const;
 
 export const ITEM_ATTRIBUTE_LABELS: Record<string, string> = {
   CONSUMABLE: "مستهلك",

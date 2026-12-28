@@ -13,6 +13,8 @@ export async function GET() {
       costCenters,
       materialRequests,
       purchaseOrders,
+      purchaseInvoices,
+      accounts,
       stockEntries,
       ledgerEntries,
       custodyTransfers,
@@ -37,8 +39,16 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
       }),
       prisma.purchaseOrder.findMany({
+        include: { supplier: true, costCenter: true, items: { include: { item: true, warehouse: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.purchaseInvoice.findMany({
         include: { supplier: true, costCenter: true, items: { include: { item: true } } },
         orderBy: { createdAt: "desc" },
+      }),
+      prisma.account.findMany({
+        where: { isGroup: false, isActive: true },
+        orderBy: { accountNumber: "asc" },
       }),
       prisma.stockEntry.findMany({
         include: {
@@ -48,6 +58,7 @@ export async function GET() {
           sourceEmployee: true,
           department: true,
           supplier: true,
+          costCenter: true,
           items: { include: { item: true, sourceWarehouse: true, targetWarehouse: true } },
         },
         orderBy: [{ postingDate: "desc" }, { createdAt: "desc" }],
@@ -203,6 +214,8 @@ export async function GET() {
       costCenters,
       materialRequests,
       purchaseOrders,
+      purchaseInvoices,
+      accounts,
       stockEntries,
       custodyTransfers,
       assets,

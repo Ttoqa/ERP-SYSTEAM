@@ -39,10 +39,10 @@ import {
   formatEGP,
   WAREHOUSE_CATEGORY_LABELS,
   ITEM_ATTRIBUTE_LABELS,
-  STOCK_ENTRY_TYPE_LABELS,
   PROCUREMENT_METHOD_LABELS,
 } from "@/lib/format";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
+import { StockEntryWorkspaceTab } from "@/components/stock/StockEntryWorkspaceTab";
 
 type StockWsId = "buying" | "stock" | "assets";
 
@@ -92,28 +92,7 @@ function StockWorkspacesInner() {
   const [cardFrom, setCardFrom] = useState("2026-01-01");
   const [cardTo, setCardTo] = useState("2026-12-31");
   const [cardData, setCardData] = useState<any>(null);
-
-  const [printEntry, setPrintEntry] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  // Exact Stock Entry fields (matching erp.nmu.edu.eg custom NMU fields)
-  const [entryForm, setEntryForm] = useState({
-    entryType: "MATERIAL_ISSUE",
-    postingDate: "2026-12-28",
-    sourceWarehouseId: "",
-    targetWarehouseId: "",
-    employeeId: "",
-    departmentId: "",
-    itemsAttribute: "DURABLE",
-    paperPermitNo: "",
-    supplierInvoiceNo: "",
-    itemId: "",
-    qty: "1",
-    qtyRequired: "1",
-    valuationRate: "",
-    serialNo: "",
-    remarks: "",
-  });
 
   // Exact Item fields (matching erp.nmu.edu.eg ETA/GPC + Item Group)
   const [itemForm, setItemForm] = useState({
@@ -220,39 +199,11 @@ function StockWorkspacesInner() {
   const totalAssetValue = useMemo(() => (data?.assets || []).reduce((s: number, r: any) => s + r.currentValue, 0), [data]);
   const leafWarehouses = useMemo(() => (data?.warehouses || []).filter((w: any) => !w.isGroup), [data]);
 
-  const handleOpenTab = useCallback(
-    (tab: ErpOpenTab) => {
-      // Pre-fill defaults when opening Stock Entry tabs (`إذن إضافة`, `إذن الصرف`, `نقل أصناف`)
-      if (tab.label === "إذن إضافة") {
-        setEntryForm((f) => ({
-          ...f,
-          entryType: "MATERIAL_RECEIPT",
-          targetWarehouseId: f.targetWarehouseId || leafWarehouses[0]?.id || "",
-          itemId: f.itemId || data?.items?.[0]?.id || "",
-        }));
-      } else if (tab.label === "إذن الصرف" || tab.label === "إذن صرف / عُهدة") {
-        setEntryForm((f) => ({
-          ...f,
-          entryType: "MATERIAL_ISSUE",
-          sourceWarehouseId: f.sourceWarehouseId || leafWarehouses[0]?.id || "",
-          employeeId: f.employeeId || data?.employees?.[0]?.id || "",
-          itemId: f.itemId || data?.items?.[0]?.id || "",
-        }));
-      } else if (tab.label === "نقل أصناف") {
-        setEntryForm((f) => ({
-          ...f,
-          entryType: "MATERIAL_TRANSFER",
-          sourceWarehouseId: f.sourceWarehouseId || leafWarehouses[0]?.id || "",
-          targetWarehouseId: f.targetWarehouseId || leafWarehouses[1]?.id || leafWarehouses[0]?.id || "",
-          itemId: f.itemId || data?.items?.[0]?.id || "",
-        }));
-      }
-      setOpenTabs((prev) => (prev.some((t) => t.id === tab.id) ? prev : [...prev, tab]));
-      setActiveTabId(tab.id);
-      setShowInlineCreate(null);
-    },
-    [data, leafWarehouses]
-  );
+  const handleOpenTab = useCallback((tab: ErpOpenTab) => {
+    setOpenTabs((prev) => (prev.some((t) => t.id === tab.id) ? prev : [...prev, tab]));
+    setActiveTabId(tab.id);
+    setShowInlineCreate(null);
+  }, []);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -266,35 +217,6 @@ function StockWorkspacesInner() {
     },
     [activeTabId]
   );
-
-  async function handleCreateStockEntry(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    const selectedItem = data.items.find((i: any) => i.id === entryForm.itemId);
-    const res = await fetch("/api/stock/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...entryForm,
-        items: [
-          {
-            itemId: entryForm.itemId,
-            sourceWarehouseId: entryForm.sourceWarehouseId || undefined,
-            targetWarehouseId: entryForm.targetWarehouseId || undefined,
-            qty: Number(entryForm.qty),
-            valuationRate: entryForm.valuationRate ? Number(entryForm.valuationRate) : selectedItem?.standardRate || 0,
-            serialNo: entryForm.serialNo || undefined,
-          },
-        ],
-      }),
-    });
-    const out = await res.json();
-    setSubmitting(false);
-    if (!res.ok) return notify(out.error || "خطأ", "danger");
-    setShowInlineCreate(null);
-    notify(`تم ترحيل المستند ${out.stockEntry.code} بنجاح`);
-    loadData();
-  }
 
   async function handleCreateItem(e: React.FormEvent) {
     e.preventDefault();
@@ -548,149 +470,15 @@ function StockWorkspacesInner() {
       );
     }
 
-    // 2. قيد المخزون / إذن إضافة / إذن الصرف / نقل أصناف (Exact Stock Entry w/ NMU custom fields!)
+    // 2. قيد المخزون / إذن إضافة / إذن الصرف / نقل أصناف (100% Parity Stock Entry Tab)
     if (tab.linkTo === "Stock Entry") {
-      const isDirectAction = tab.label === "إذن إضافة" || tab.label === "إذن الصرف" || tab.label === "نقل أصناف";
-      const formOpen = isDirectAction || showInlineCreate === "stock-entry";
       return (
-        <div className="space-y-5">
-          <div className="nmu-card p-5 space-y-4">
-            <SectionHeader
-              title={`${tab.label} — قيد المخزون (Stock Entry)`}
-              subtitle="مطابق للنظام الأصلي: نوع الإذن، مخزن الصرف/الإضافة، الموظف/صاحب العُهدة، القسم، وصفة الصنف (مستهلك/مستديم)"
-              icon={ArrowLeftRight}
-              actions={
-                !isDirectAction ? (
-                  <button type="button" onClick={() => setShowInlineCreate(formOpen ? null : "stock-entry")} className="nmu-btn-primary py-1.5 text-[12px]">
-                    <Plus className="w-4 h-4" /><span>{formOpen ? "إخفاء النموذج" : "إذن مخزني جديد"}</span>
-                  </button>
-                ) : undefined
-              }
-            />
-
-            {formOpen && (
-              <form onSubmit={handleCreateStockEntry} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <FieldLabel label="نوع الإذن (stock_entry_type)" required>
-                    <select value={entryForm.entryType} onChange={(e) => setEntryForm({ ...entryForm, entryType: e.target.value })} className="nmu-input">
-                      <option value="MATERIAL_RECEIPT">إذن إضافة (Material Receipt)</option>
-                      <option value="MATERIAL_ISSUE">إذن صرف (Material Issue)</option>
-                      <option value="MATERIAL_TRANSFER">نقل أصناف (Material Transfer)</option>
-                      <option value="CUSTODY_RETURN">إذن ارتجاع عُهدة (Custody Return)</option>
-                    </select>
-                  </FieldLabel>
-                  <FieldLabel label="تاريخ الترحيل (posting_date)" required>
-                    <input type="date" value={entryForm.postingDate} onChange={(e) => setEntryForm({ ...entryForm, postingDate: e.target.value })} className="nmu-input" required />
-                  </FieldLabel>
-                  <FieldLabel label="صفة الصنف (custom_items_attribute)">
-                    <select value={entryForm.itemsAttribute} onChange={(e) => setEntryForm({ ...entryForm, itemsAttribute: e.target.value })} className="nmu-input">
-                      <option value="DURABLE">مستديم</option>
-                      <option value="CONSUMABLE">مستهلك</option>
-                    </select>
-                  </FieldLabel>
-                  <FieldLabel label="رقم الإذن / الفاتورة (Document Number)">
-                    <input value={entryForm.paperPermitNo} onChange={(e) => setEntryForm({ ...entryForm, paperPermitNo: e.target.value })} className="nmu-input font-mono" />
-                  </FieldLabel>
-
-                  {entryForm.entryType !== "MATERIAL_RECEIPT" && (
-                    <FieldLabel label="مخزن الصرف الافتراضي (from_warehouse)">
-                      <select value={entryForm.sourceWarehouseId} onChange={(e) => setEntryForm({ ...entryForm, sourceWarehouseId: e.target.value })} className="nmu-input">
-                        <option value="">اختر المخزن</option>
-                        {leafWarehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                      </select>
-                    </FieldLabel>
-                  )}
-
-                  {entryForm.entryType !== "MATERIAL_ISSUE" && (
-                    <FieldLabel label="مخزن الإضافة الافتراضي (to_warehouse)">
-                      <select value={entryForm.targetWarehouseId} onChange={(e) => setEntryForm({ ...entryForm, targetWarehouseId: e.target.value })} className="nmu-input">
-                        <option value="">اختر المخزن</option>
-                        {leafWarehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                      </select>
-                    </FieldLabel>
-                  )}
-
-                  <FieldLabel label="الموظف / صاحب العُهدة (custom_employee)">
-                    <select value={entryForm.employeeId} onChange={(e) => setEntryForm({ ...entryForm, employeeId: e.target.value })} className="nmu-input">
-                      <option value="">بدون ربط بموظف</option>
-                      {(data.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-                    </select>
-                  </FieldLabel>
-
-                  <FieldLabel label="القسم (custom_department)">
-                    <select value={entryForm.departmentId} onChange={(e) => setEntryForm({ ...entryForm, departmentId: e.target.value })} className="nmu-input">
-                      <option value="">اختر القسم</option>
-                      {(data.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
-                  </FieldLabel>
-
-                  <FieldLabel label="الصنف" required>
-                    <select value={entryForm.itemId} onChange={(e) => setEntryForm({ ...entryForm, itemId: e.target.value })} className="nmu-input" required>
-                      <option value="">اختر الصنف</option>
-                      {(data.items || []).map((it: any) => <option key={it.id} value={it.id}>{it.itemCode} — {it.name}</option>)}
-                    </select>
-                  </FieldLabel>
-                  <FieldLabel label="الكمية المصرح بها (qty)" required>
-                    <input type="number" min="1" value={entryForm.qty} onChange={(e) => setEntryForm({ ...entryForm, qty: e.target.value })} className="nmu-input" required />
-                  </FieldLabel>
-                  <FieldLabel label="سعر التقييم (EGP)">
-                    <input type="number" step="0.01" value={entryForm.valuationRate} onChange={(e) => setEntryForm({ ...entryForm, valuationRate: e.target.value })} placeholder="السعر الافتراضي" className="nmu-input" />
-                  </FieldLabel>
-                  <FieldLabel label="ملاحظات (custom_remark)">
-                    <input value={entryForm.remarks} onChange={(e) => setEntryForm({ ...entryForm, remarks: e.target.value })} className="nmu-input" />
-                  </FieldLabel>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل الإذن المخزني</button>
-                </div>
-              </form>
-            )}
-
-            {printEntry && (
-              <div className="p-4 rounded-[8px] bg-[#F8FAFC] border border-[#0F2239]/25 space-y-2">
-                <PrintHeader docTitle={STOCK_ENTRY_TYPE_LABELS[printEntry.entryType] || "إذن مخزني"} docCode={printEntry.code} />
-                <div className="flex items-center justify-between">
-                  <p className="text-[13px] font-extrabold text-[#0F2239]">
-                    معاينة الطباعة: <span className="font-mono text-[#931A23]">{printEntry.code}</span> ({printEntry.postingDate}) — {formatEGP(printEntry.totalValue)}
-                  </p>
-                  <div className="flex gap-2 print:hidden">
-                    <button type="button" onClick={() => window.print()} className="nmu-btn-primary py-1 text-[11.5px]"><Printer className="w-3.5 h-3.5" /><span>طباعة</span></button>
-                    <button type="button" onClick={() => setPrintEntry(null)} className="nmu-btn-secondary py-1 text-[11.5px]">إغلاق ✕</button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <table className="w-full text-[12.5px]">
-              <thead>
-                <tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]">
-                  <th className="text-right py-2.5 px-4 font-bold">رقم المستند</th>
-                  <th className="text-right py-2.5 px-4 font-bold">نوع الإذن</th>
-                  <th className="text-right py-2.5 px-4 font-bold">التاريخ</th>
-                  <th className="text-right py-2.5 px-4 font-bold">الإجمالي</th>
-                  <th className="text-right py-2.5 px-4 font-bold">طباعة</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E8ECF2]">
-                {data.stockEntries.length === 0 ? (
-                  <tr><td colSpan={5} className="py-7 text-center text-[#6B7787]">لا توجد أذون مخزنية مسجلة حالياً.</td></tr>
-                ) : (
-                  data.stockEntries.map((se: any) => (
-                    <tr key={se.id}>
-                      <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{se.code}</td>
-                      <td className="py-2.5 px-4">{STOCK_ENTRY_TYPE_LABELS[se.entryType] || se.entryType}</td>
-                      <td className="py-2.5 px-4 font-mono">{se.postingDate}</td>
-                      <td className="py-2.5 px-4 font-bold">{formatEGP(se.totalValue)}</td>
-                      <td className="py-2.5 px-4">
-                        <button type="button" onClick={() => setPrintEntry(se)} className="nmu-btn-secondary py-1 px-2 text-[11px]"><Printer className="w-3.5 h-3.5 text-[#931A23]" /></button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <StockEntryWorkspaceTab
+          tabLabel={tab.label}
+          data={data}
+          onReload={loadData}
+          onNotify={notify}
+        />
       );
     }
 
