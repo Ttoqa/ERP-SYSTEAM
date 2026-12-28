@@ -1,5 +1,8 @@
-// Exact Verbatim 26-Workspace Directory from Intlaq ERP (erp.nmu.edu.eg)
-// Contains every `اختصاراتك` (Shortcuts) and `Reports & Masters` Card Group & Link in exact visual order.
+// Exact Verbatim 26-Workspace Layout & Directory from Intlaq ERP (erp.nmu.edu.eg)
+// Contains exact `blockOrder`, `charts`, `numberCards`, `quickLists`, `shortcuts` (with exact row splits),
+// and `Reports & Masters` Card Groups & Links for ALL 26 public workspaces.
+
+export type WorkspaceBlockType = "number_cards" | "chart" | "shortcuts" | "quick_lists" | "cards";
 
 export interface WorkspaceShortcutItem {
   label: string;
@@ -21,10 +24,23 @@ export interface WorkspaceCardGroup {
   links: WorkspaceLinkItem[];
 }
 
+export interface WorkspaceQuickListDef {
+  label: string;
+  docType: string;
+}
+
 export interface WorkspaceCatalogEntry {
   id: string;
   nameEn: string;
   labelAr: string;
+  blockOrder: WorkspaceBlockType[];
+  chartTitle?: string;
+  chartTitleEn?: string;
+  numberCardLabels?: string[];
+  quickLists?: WorkspaceQuickListDef[];
+  shortcutsHeader: string;
+  /** Optional split index for a second shortcut row (e.g. Stock's 7 standard + 3 NMU custom shortcuts) */
+  shortcutSplitIndex?: number;
   cardsHeader: string;
   shortcuts: WorkspaceShortcutItem[];
   cards: WorkspaceCardGroup[];
@@ -35,6 +51,16 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "accounting",
     nameEn: "Accounting",
     labelAr: "المحاسبة",
+    blockOrder: ["chart", "number_cards", "shortcuts", "cards"],
+    chartTitle: "الربح والخسارة",
+    chartTitleEn: "Profit and Loss",
+    numberCardLabels: [
+      "إجمالي فواتير المبيعات (Outgoing Bills)",
+      "إجمالي فواتير المشتريات (Incoming Bills)",
+      "إجمالي المقبوضات (Incoming Payment)",
+      "إجمالي المدفوعات (Outgoing Payment)",
+    ],
+    shortcutsHeader: "الاختصارات",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "الشجرة المحاسبية", linkTo: "Account", type: "DocType" },
@@ -147,6 +173,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "payables",
     nameEn: "Payables",
     labelAr: "الواجب دفعها (دائنة)",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "الاختصارات",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "فاتورة مشتريات", linkTo: "Purchase Invoice", type: "DocType" },
@@ -197,6 +225,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "receivables",
     nameEn: "Receivables",
     labelAr: "المستحقات للغير (مدينة)",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "الاختصارات",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "فاتورة مبيعات", linkTo: "Sales Invoice", type: "DocType" },
@@ -256,7 +286,9 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "financial-reports",
     nameEn: "Financial Reports",
     labelAr: "التقارير المحاسبية",
-    cardsHeader: "Reports & Masters",
+    blockOrder: ["cards"],
+    shortcutsHeader: "الاختصارات",
+    cardsHeader: "التقارير المحاسبية — Financial Reports",
     shortcuts: [],
     cards: [
       {
@@ -312,10 +344,15 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "eg-compliance",
     nameEn: "EG Compliance",
     labelAr: "EG Compliance",
-    cardsHeader: "Reports & Masters",
+    blockOrder: ["chart", "number_cards", "cards", "shortcuts"],
+    chartTitle: "إحصائيات الربط مع الضرائب المصرية",
+    chartTitleEn: "ETA Integration Insights",
+    numberCardLabels: ["Submitted Invoices", "Valid Invoices", "Invalid Invoices", "Rejected Invoices", "ألغيت (Cancelled)"],
+    shortcutsHeader: "روابط الدعم والتوثيق",
+    cardsHeader: "EG Compliance — المعاملات والبيانات الرئيسية",
     shortcuts: [
-      { label: "توثيق منظومة الضرائب (ETA)", linkTo: "Documentation", type: "URL", url: "https://axe-docs.frappe.cloud/EG%20Compliance" },
       { label: "تذاكر الدعم الفني", linkTo: "Support Tickets", type: "URL", url: "https://support.axentor.app" },
+      { label: "توثيق منظومة الضرائب (ETA)", linkTo: "Documentation", type: "URL", url: "https://axe-docs.frappe.cloud/EG%20Compliance" },
     ],
     cards: [
       {
@@ -357,6 +394,10 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "buying",
     nameEn: "Buying",
     labelAr: "المشتريات",
+    blockOrder: ["chart", "shortcuts", "cards"],
+    chartTitle: "اتجهات امر الشراء",
+    chartTitleEn: "Purchase Order Trends",
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "الأصناف", linkTo: "Item", type: "DocType" },
@@ -411,10 +452,10 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
         links: [
           { label: "تحليلات المشتريات", linkTo: "Purchase Analytics", linkType: "Report", isQueryReport: true },
           { label: "تحليل أوامر الشراء", linkTo: "Purchase Order Analysis", linkType: "Report", isQueryReport: true },
-          { label: "تحليلات المبيعات حسب المورد", linkTo: "Supplier-Wise Sales Analytics", linkType: "Report", isQueryReport: true },
+          { label: "المورد حكيم المبيعات تحليلات", linkTo: "Supplier-Wise Sales Analytics", linkType: "Report", isQueryReport: true },
           { label: "العناصر المطلوبة للطلب والاستلام", linkTo: "Requested Items to Order and Receive", linkType: "Report", isQueryReport: true },
           { label: "اتجهات امر الشراء", linkTo: "Purchase Order Trends", linkType: "Report", isQueryReport: true },
-          { label: "متابع المشتريات (Procurement Tracker)", linkTo: "Procurement Tracker", linkType: "Report", isQueryReport: true },
+          { label: "المقتفي المشتريات (Procurement Tracker)", linkTo: "Procurement Tracker", linkType: "Report", isQueryReport: true },
         ],
       },
       {
@@ -422,7 +463,7 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
         links: [
           { label: "اصناف يمكن طلبه", linkTo: "Items To Be Requested", linkType: "Report", isQueryReport: true },
           { label: "الحركة التاريخية للمشتريات وفقاً للصنف", linkTo: "Item-wise Purchase History", linkType: "Report", isQueryReport: true },
-          { label: "اتجاهات إيصالات الشراء", linkTo: "Purchase Receipt Trends", linkType: "Report", isQueryReport: true },
+          { label: "شراء اتجاهات الإيصال", linkTo: "Purchase Receipt Trends", linkType: "Report", isQueryReport: true },
           { label: "اتجهات فاتورة الشراء", linkTo: "Purchase Invoice Trends", linkType: "Report", isQueryReport: true },
           { label: "المواد الخام المتعاقد عليها من الباطن", linkTo: "Subcontracted Raw Materials To Be Transferred", linkType: "Report", isQueryReport: true },
           { label: "البند المتعاقد عليه من الباطن", linkTo: "Subcontracted Item To Be Received", linkType: "Report", isQueryReport: true },
@@ -438,6 +479,12 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "stock",
     nameEn: "Stock",
     labelAr: "المخازن",
+    blockOrder: ["number_cards", "chart", "shortcuts", "cards"],
+    numberCardLabels: ["Total Stock Value", "Total Warehouses", "Total Active Items"],
+    chartTitle: "قيمة المخزون حسب المخزن",
+    chartTitleEn: "Warehouse wise Stock Value",
+    shortcutsHeader: "الوصول السريع",
+    shortcutSplitIndex: 7,
     cardsHeader: "المعاملات & التقارير",
     shortcuts: [
       { label: "الأصناف", linkTo: "Item", type: "DocType" },
@@ -447,6 +494,7 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
       { label: "سجل المخزن", linkTo: "Stock Ledger", type: "Report" },
       { label: "رصيد المخزون", linkTo: "Stock Balance", type: "Report" },
       { label: "بطاقة الصنف", linkTo: "Item Card", type: "Report", docView: "List" },
+      // Row 2 — Exact NMU Custom Quick Actions (`إذن الصرف`, `إذن إضافة`, `نقل أصناف`)
       { label: "إذن الصرف", linkTo: "Stock Entry", type: "DocType", docView: "List" },
       { label: "إذن إضافة", linkTo: "Stock Entry", type: "DocType", docView: "List" },
       { label: "نقل أصناف", linkTo: "Stock Entry", type: "DocType", docView: "List" },
@@ -557,6 +605,10 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "assets",
     nameEn: "Assets",
     labelAr: "الأصول",
+    blockOrder: ["chart", "shortcuts", "cards"],
+    chartTitle: "تحليلات قيمة الأصول",
+    chartTitleEn: "Asset Value Analytics",
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "الأصول", linkTo: "Asset", type: "DocType" },
@@ -598,6 +650,10 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "hr",
     nameEn: "HR",
     labelAr: "الموارد البشرية",
+    blockOrder: ["chart", "shortcuts", "cards"],
+    chartTitle: "التعيين مقابل ترك الخدمة",
+    chartTitleEn: "Hiring vs Attrition Count",
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "الموظف", linkTo: "Employee", type: "DocType" },
@@ -680,6 +736,11 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "recruitment",
     nameEn: "Recruitment",
     labelAr: "التوظيف",
+    blockOrder: ["chart", "shortcuts", "quick_lists", "cards"],
+    chartTitle: "الوظائف الشاغرة حسب القسم",
+    chartTitleEn: "Department Wise Openings",
+    quickLists: [{ label: "مقابلات هذا الأسبوع (Interviews This Week)", docType: "Interview" }],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Reports",
     shortcuts: [
       { label: "وظيفة شاغرة", linkTo: "Job Opening", type: "DocType", docView: "List" },
@@ -725,6 +786,13 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "employee-lifecycle",
     nameEn: "Employee Lifecycle",
     labelAr: "دورة حياة الموظف",
+    blockOrder: ["shortcuts", "quick_lists", "cards"],
+    quickLists: [
+      { label: "المعينون الجدد هذا الشهر (New Hires)", docType: "Employee" },
+      { label: "منتهية خدمتهم هذا الشهر (Exits)", docType: "Employee Exits" },
+      { label: "التدريبات هذا الأسبوع (Trainings)", docType: "Training Event" },
+    ],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Reports",
     shortcuts: [
       { label: "اعداد الموظف", linkTo: "Employee Onboarding", type: "DocType", docView: "List" },
@@ -787,6 +855,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "performance",
     nameEn: "Performance",
     labelAr: "أداء",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Transactions",
     shortcuts: [
       { label: "تقييم", linkTo: "Appraisal", type: "DocType", docView: "List" },
@@ -829,6 +899,10 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "shift-attendance",
     nameEn: "Shift & Attendance",
     labelAr: "الحضور والانصراف",
+    blockOrder: ["chart", "shortcuts", "cards"],
+    chartTitle: "مخطط الحضور اليومي",
+    chartTitleEn: "Attendance Count",
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Reports",
     shortcuts: [
       { label: "فحص الموظف", linkTo: "Employee Checkin", type: "DocType", docView: "List" },
@@ -880,6 +954,10 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "expense-claims",
     nameEn: "Expense Claims",
     labelAr: "المستحقات المالية",
+    blockOrder: ["chart", "shortcuts", "cards"],
+    chartTitle: "المستحقات المالية",
+    chartTitleEn: "Expense Claims",
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Reports",
     shortcuts: [
       { label: "طلب النفقات", linkTo: "Expense Claim", type: "DocType", docView: "List" },
@@ -927,6 +1005,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "leaves",
     nameEn: "Leaves",
     labelAr: "الاجازات",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Reports",
     shortcuts: [
       { label: "طلب اجازة", linkTo: "Leave Application", type: "DocType", docView: "List" },
@@ -974,6 +1054,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "employee-permission",
     nameEn: "اذونات الحضور والانصراف",
     labelAr: "اذونات الحضور والانصراف",
+    blockOrder: ["shortcuts"],
+    shortcutsHeader: "اذونات الحضور والانصراف",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "إعدادات الأذونات", linkTo: "Permission Settings", type: "DocType", docView: "List" },
@@ -986,6 +1068,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "attendance-reports",
     nameEn: "Attendance Reports",
     labelAr: "تقارير الحضور",
+    blockOrder: ["shortcuts"],
+    shortcutsHeader: "تقارير الحضور (Attendance Reports)",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "تقرير الحضور اليومي بالتاريخ", linkTo: "Daily Attendance Report", type: "Report", docView: "List" },
@@ -1002,6 +1086,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "quality",
     nameEn: "Quality",
     labelAr: "جودة",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "هدف الجودة", linkTo: "Quality Goal", type: "DocType" },
@@ -1041,6 +1127,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "support",
     nameEn: "Support",
     labelAr: "الدعم",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "طلب صيانة", linkTo: "Issue", type: "DocType" },
@@ -1077,6 +1165,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "users",
     nameEn: "Users",
     labelAr: "المستخدمين",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "المستخدم", linkTo: "User", type: "DocType" },
@@ -1094,7 +1184,11 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "payroll",
     nameEn: "Payroll",
     labelAr: "دفع الرواتب",
-    cardsHeader: "Reports & Masters",
+    blockOrder: ["chart", "shortcuts", "cards"],
+    chartTitle: "صافي المرتبات المنصرفة",
+    chartTitleEn: "Outgoing Salary",
+    shortcutsHeader: "اختصاراتك",
+    cardsHeader: "Quick Links",
     shortcuts: [
       { label: "لوحة المعلومات", linkTo: "Payroll", type: "Dashboard" },
       { label: "راتب التسجيل", linkTo: "Salary Register", type: "Report", docView: "List" },
@@ -1114,6 +1208,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "penalty-partially-paid",
     nameEn: "Penalty and Partially Paid",
     labelAr: "Penalty and Partially Paid",
+    blockOrder: ["shortcuts"],
+    shortcutsHeader: "Penalty and Partially Paid",
     cardsHeader: "Reports & Masters",
     shortcuts: [
       { label: "Manual Attendance Entry", linkTo: "Manual Attendance Entry", type: "DocType", docView: "List" },
@@ -1129,6 +1225,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "salary-payout",
     nameEn: "Salary Payout",
     labelAr: "صرف المرتبات",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Transactions & Reports",
     shortcuts: [
       { label: "كشف الراتب", linkTo: "Salary Slip", type: "DocType", docView: "List" },
@@ -1209,6 +1307,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "tax-benefits",
     nameEn: "Tax & Benefits",
     labelAr: "الضرائب & الفوائد",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Masters & Reports",
     shortcuts: [
       { label: "إعلان الإعفاء من ضريبة الموظف", linkTo: "Employee Tax Exemption Declaration", type: "DocType", docView: "List" },
@@ -1251,6 +1351,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "tools",
     nameEn: "Tools",
     labelAr: "أدوات",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "اختصاراتك",
     cardsHeader: "Documents",
     shortcuts: [
       { label: "قائمة المهام", linkTo: "ToDo", type: "DocType" },
@@ -1281,6 +1383,8 @@ export const WORKSPACE_CATALOG: Record<string, WorkspaceCatalogEntry> = {
     id: "build",
     nameEn: "Build",
     labelAr: "بناء برمجيات",
+    blockOrder: ["shortcuts", "cards"],
+    shortcutsHeader: "Get started",
     cardsHeader: "Components to build your app",
     shortcuts: [{ label: "تقرير", linkTo: "Report", type: "DocType" }],
     cards: [

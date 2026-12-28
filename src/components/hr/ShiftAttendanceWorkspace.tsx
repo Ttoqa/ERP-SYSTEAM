@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
   Play,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -65,13 +66,53 @@ type SubView =
   | "report-project-profitability"
   | "report-holiday-work";
 
+const SUBVIEW_LABELS: Record<SubView, string> = {
+  home: "الرئيسية — الحضور والانصراف",
+  dashboard: "لوحة المعلومات",
+  roster: "Roster",
+  "shift-type": "نوع الفترة",
+  "shift-assignment": "تخصيص فترة",
+  "shift-schedule": "جدول الفترات",
+  "shift-schedule-assignment": "جدول تخصيص الفترة",
+  "shift-request": "طلب التغيير",
+  "shift-assignment-tool": "تخصيص فتره للموظف",
+  attendance: "الحضور",
+  "attendance-request": "طلب حضور",
+  "employee-checkin": "فحص الموظف",
+  "employee-attendance-tool": "أداة الحضور للموظفين",
+  "upload-attendance": "رفع الحضور",
+  timesheet: "ساعات العمل",
+  "report-monthly": "ورقة الحضور الشهرية",
+  "report-shift-attendance": "Shift Attendance",
+  "report-hours-utilization": "استخدام ساعات الموظف",
+  "report-project-profitability": "ربحية المشروع",
+  "report-holiday-work": "الموظفون يعملون في يوم العطلة",
+};
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function ShiftAttendanceWorkspace({
   onNotify,
 }: {
   onNotify: (msg: string, tone?: "navy" | "success" | "danger") => void;
 }) {
-  const [view, setView] = useState<SubView>("home");
+  const [view, setViewRaw] = useState<SubView>("home");
+  const [openSubTabs, setOpenSubTabs] = useState<SubView[]>([]);
+  const setView = useCallback((v: SubView) => {
+    setViewRaw(v);
+    if (v !== "home") {
+      setOpenSubTabs((prev) => (prev.includes(v) ? prev : [...prev, v]));
+    }
+  }, []);
+  const closeSubTab = useCallback(
+    (v: SubView) => {
+      setOpenSubTabs((prev) => {
+        const next = prev.filter((t) => t !== v);
+        if (view === v) setViewRaw(next.length ? next[next.length - 1] : "home");
+        return next;
+      });
+    },
+    [view]
+  );
   const [month, setMonth] = useState("2026-12");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -403,25 +444,52 @@ export function ShiftAttendanceWorkspace({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Sub-view Breadcrumb Back Bar */}
-      {view !== "home" && (
-        <div className="nmu-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
-          <button
-            type="button"
-            onClick={() => setView("home")}
-            className="inline-flex items-center gap-2 text-[12.5px] font-extrabold text-[#931A23] hover:underline"
-          >
-            <ArrowRight className="w-4 h-4" />
-            <span>العودة إلى الرئيسية — الحضور والانصراف (Shift &amp; Attendance)</span>
-          </button>
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => setView("shift-assignment-tool")} className="nmu-btn-secondary py-1.5 px-2.5 text-[11.5px]">تخصيص فتره للموظف</button>
-            <button type="button" onClick={() => setView("employee-attendance-tool")} className="nmu-btn-secondary py-1.5 px-2.5 text-[11.5px]">أداة الحضور للموظفين</button>
-            <button type="button" onClick={() => setView("roster")} className="nmu-btn-secondary py-1.5 px-2.5 text-[11.5px]">Roster</button>
-          </div>
-        </div>
-      )}
+    <div className="space-y-5">
+      {/* Unified Module Multi-Tab Strip (Matching all 26 NMU ERP Workspaces) */}
+      <div className="nmu-card p-2 flex flex-wrap items-center gap-1.5 bg-[#F8FAFC] print:hidden">
+        <button
+          type="button"
+          onClick={() => setView("home")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] text-[12.5px] font-extrabold transition-colors ${
+            view === "home"
+              ? "bg-[#931A23] text-white shadow-sm"
+              : "bg-white text-[#0F2239] border border-[#DCE2EB] hover:border-[#931A23]/50"
+          }`}
+        >
+          <LayoutGrid className="w-3.5 h-3.5" />
+          <span>الرئيسية — الحضور والانصراف</span>
+        </button>
+
+        {openSubTabs.map((tabId) => {
+          const isActive = view === tabId;
+          return (
+            <div
+              key={tabId}
+              className={`inline-flex items-center gap-1.5 pr-3 pl-1.5 py-1.5 rounded-[6px] text-[12px] font-bold transition-colors ${
+                isActive
+                  ? "bg-[#0F2239] text-white shadow-sm"
+                  : "bg-white text-[#3E4A59] border border-[#DCE2EB] hover:border-[#0F2239]/50"
+              }`}
+            >
+              <button type="button" onClick={() => setViewRaw(tabId)}>
+                {SUBVIEW_LABELS[tabId]}
+              </button>
+              <button
+                type="button"
+                onClick={() => closeSubTab(tabId)}
+                className={`p-0.5 rounded transition-colors ${
+                  isActive
+                    ? "hover:bg-white/20 text-white"
+                    : "hover:bg-[#FEE2E2] text-[#6B7787] hover:text-[#931A23]"
+                }`}
+                title="إغلاق التبويب"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
 
       {/* ===================================================================== */}
       {/* VIEW 0: EXACT WORKSPACE HOME (Chart + 5 Shortcuts + 4 Card Groups/17) */}
