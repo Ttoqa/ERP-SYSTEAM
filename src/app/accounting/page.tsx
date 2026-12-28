@@ -35,7 +35,7 @@ import {
   SectionHeader,
   StatusBadge,
   FieldLabel,
-  Modal,
+  InlineTabPanel,
   PrintHeader,
   Toast,
 } from "@/components/UiPrimitives";
@@ -228,6 +228,116 @@ function AccountingWorkspacesInner() {
         <div className="nmu-card p-10 text-center text-[13px] text-[#6B7787]">جاري تحميل بيانات المحاسبة...</div>
       ) : (
         <div className="space-y-6">
+          {/* INLINE ACTION TABS (NO POPUPS!) */}
+          <InlineTabPanel open={jeModal} onClose={() => setJeModal(false)} title="قيد يومية مزدوج جديد (Journal Entry)">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const amt = Number(jeForm.amount);
+                postTransaction({ kind: "JOURNAL_ENTRY", postingDate: jeForm.postingDate, remarks: jeForm.remarks, lines: [{ accountId: jeForm.debitAccountId, costCenterId: jeForm.costCenterId, debit: amt, credit: 0 }, { accountId: jeForm.creditAccountId, costCenterId: jeForm.costCenterId, debit: 0, credit: amt }] }, "تم ترحيل القيد", () => setJeModal(false));
+              }}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <FieldLabel label="التاريخ"><input type="date" value={jeForm.postingDate} onChange={(e) => setJeForm({ ...jeForm, postingDate: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="المبلغ (EGP)"><input type="number" min="1" value={jeForm.amount} onChange={(e) => setJeForm({ ...jeForm, amount: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="الحساب المدين"><select value={jeForm.debitAccountId} onChange={(e) => setJeForm({ ...jeForm, debitAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
+                <FieldLabel label="الحساب الدائن"><select value={jeForm.creditAccountId} onChange={(e) => setJeForm({ ...jeForm, creditAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
+              </div>
+              <FieldLabel label="البيان" required><input value={jeForm.remarks} onChange={(e) => setJeForm({ ...jeForm, remarks: e.target.value })} className="nmu-input" required /></FieldLabel>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setJeModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل القيد</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={pinvModal} onClose={() => setPinvModal(false)} title="فاتورة مشتريات جديدة (نموذج 41)">
+            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "PURCHASE_INVOICE", ...pinvForm }, "تم ترحيل الفاتورة", () => setPinvModal(false)); }} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <FieldLabel label="المورد"><select value={pinvForm.supplierId} onChange={(e) => setPinvForm({ ...pinvForm, supplierId: e.target.value })} className="nmu-input" required>{(data?.suppliers || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></FieldLabel>
+                <FieldLabel label="القيمة قبل الضريبة"><input type="number" value={pinvForm.subtotal} onChange={(e) => setPinvForm({ ...pinvForm, subtotal: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="نموذج 41 (%)"><select value={pinvForm.withholdingTaxRate} onChange={(e) => setPinvForm({ ...pinvForm, withholdingTaxRate: e.target.value })} className="nmu-input"><option value="1">1% توريدات</option><option value="3">3% مقاولات وخدمات</option><option value="5">5% مهن حرة</option></select></FieldLabel>
+                <FieldLabel label="ضريبة ق.م (%)"><input type="number" value={pinvForm.vatRate} onChange={(e) => setPinvForm({ ...pinvForm, vatRate: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <FieldLabel label="البيان" required><input value={pinvForm.description} onChange={(e) => setPinvForm({ ...pinvForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setPinvModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل الفاتورة</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={sinvModal} onClose={() => setSinvModal(false)} title="فاتورة مبيعات إلكترونية جديدة (ETA)">
+            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "SALES_INVOICE", ...sinvForm }, "تم إصدار الفاتورة", () => setSinvModal(false)); }} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FieldLabel label="العميل" required><input value={sinvForm.customerName} onChange={(e) => setSinvForm({ ...sinvForm, customerName: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="القيمة" required><input type="number" value={sinvForm.subtotal} onChange={(e) => setSinvForm({ ...sinvForm, subtotal: e.target.value })} className="nmu-input" required /></FieldLabel>
+              </div>
+              <FieldLabel label="البيان" required><input value={sinvForm.description} onChange={(e) => setSinvForm({ ...sinvForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setSinvModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">إصدار الفاتورة</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={payModal} onClose={() => setPayModal(false)} title="سند قبض / صرف جديد (Payment Entry)">
+            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "PAYMENT_ENTRY", ...payForm }, "تم ترحيل السند", () => setPayModal(false)); }} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <FieldLabel label="النوع"><select value={payForm.paymentType} onChange={(e) => setPayForm({ ...payForm, paymentType: e.target.value })} className="nmu-input"><option value="PAY">صرف</option><option value="RECEIVE">قبض</option></select></FieldLabel>
+                <FieldLabel label="المبلغ"><input type="number" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="من حساب"><select value={payForm.paidFromAccountId} onChange={(e) => setPayForm({ ...payForm, paidFromAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
+                <FieldLabel label="إلى حساب"><select value={payForm.paidToAccountId} onChange={(e) => setPayForm({ ...payForm, paidToAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setPayModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل السند</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={accModal} onClose={() => setAccModal(false)} title="حساب جديد بشجرة الحسابات (New Account)">
+            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "CREATE_ACCOUNT", ...accForm }, "تم إضافة الحساب", () => setAccModal(false)); }} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <FieldLabel label="رقم الحساب" required><input value={accForm.accountNumber} onChange={(e) => setAccForm({ ...accForm, accountNumber: e.target.value })} className="nmu-input font-mono" required /></FieldLabel>
+                <FieldLabel label="اسم الحساب" required><input value={accForm.name} onChange={(e) => setAccForm({ ...accForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="التصنيف"><select value={accForm.rootType} onChange={(e) => setAccForm({ ...accForm, rootType: e.target.value })} className="nmu-input"><option value="ASSET">الأصول</option><option value="LIABILITY">الالتزامات</option><option value="EXPENSE">المصروفات</option><option value="REVENUE">الإيرادات</option><option value="EQUITY">حقوق الملكية</option></select></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setAccModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الحساب</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={budgetModal} onClose={() => setBudgetModal(false)} title="إضافة موازنة جديدة (New Budget)">
+            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "CREATE_BUDGET", ...budgetForm }, "تم حفظ الموازنة", () => setBudgetModal(false)); }} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <FieldLabel label="مركز التكلفة"><select value={budgetForm.costCenterId} onChange={(e) => setBudgetForm({ ...budgetForm, costCenterId: e.target.value })} className="nmu-input" required>{(data?.costCenters || []).filter((c: any) => !c.isGroup).map((cc: any) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}</select></FieldLabel>
+                <FieldLabel label="الحساب"><select value={budgetForm.accountId} onChange={(e) => setBudgetForm({ ...budgetForm, accountId: e.target.value })} className="nmu-input" required>{leafAccounts.filter((a: any) => a.rootType === "EXPENSE").map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></FieldLabel>
+                <FieldLabel label="القيمة (EGP)" required><input type="number" value={budgetForm.budgetAmount} onChange={(e) => setBudgetForm({ ...budgetForm, budgetAmount: e.target.value })} className="nmu-input" required /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setBudgetModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الموازنة</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={Boolean(whtNotice)} onClose={() => setWhtNotice(null)} title="إشعار خصم تحت حساب الضريبة (نموذج 41)">
+            {whtNotice && (
+              <div className="space-y-3 text-[12.5px]">
+                <p><strong>المورد:</strong> {whtNotice.supplier?.name}</p>
+                <p><strong>مبلغ الخصم:</strong> <span className="text-[#931A23] font-bold">{formatEGP(whtNotice.withholdingTaxAmount)}</span></p>
+                <div className="flex justify-end gap-2 print:hidden">
+                  <button type="button" onClick={() => setWhtNotice(null)} className="nmu-btn-secondary">إغلاق</button>
+                  <button type="button" onClick={() => window.print()} className="nmu-btn-primary"><Printer className="w-4 h-4" /><span>طباعة</span></button>
+                </div>
+              </div>
+            )}
+          </InlineTabPanel>
+
           {/* 1. المحاسبة (Accounting) */}
           {ws === "accounting" && (
             <>
@@ -703,116 +813,6 @@ function AccountingWorkspacesInner() {
           />
         </div>
       )}
-
-      {/* MODALS */}
-      <Modal open={jeModal} onClose={() => setJeModal(false)} title="قيد يومية مزدوج">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const amt = Number(jeForm.amount);
-            postTransaction({ kind: "JOURNAL_ENTRY", postingDate: jeForm.postingDate, remarks: jeForm.remarks, lines: [{ accountId: jeForm.debitAccountId, costCenterId: jeForm.costCenterId, debit: amt, credit: 0 }, { accountId: jeForm.creditAccountId, costCenterId: jeForm.costCenterId, debit: 0, credit: amt }] }, "تم ترحيل القيد", () => setJeModal(false));
-          }}
-          className="space-y-4"
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="التاريخ"><input type="date" value={jeForm.postingDate} onChange={(e) => setJeForm({ ...jeForm, postingDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="المبلغ"><input type="number" min="1" value={jeForm.amount} onChange={(e) => setJeForm({ ...jeForm, amount: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="الحساب المدين"><select value={jeForm.debitAccountId} onChange={(e) => setJeForm({ ...jeForm, debitAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-            <FieldLabel label="الحساب الدائن"><select value={jeForm.creditAccountId} onChange={(e) => setJeForm({ ...jeForm, creditAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-          </div>
-          <FieldLabel label="البيان" required><input value={jeForm.remarks} onChange={(e) => setJeForm({ ...jeForm, remarks: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setJeModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={pinvModal} onClose={() => setPinvModal(false)} title="فاتورة مشتريات (نموذج 41)">
-        <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "PURCHASE_INVOICE", ...pinvForm }, "تم ترحيل الفاتورة", () => setPinvModal(false)); }} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="المورد"><select value={pinvForm.supplierId} onChange={(e) => setPinvForm({ ...pinvForm, supplierId: e.target.value })} className="nmu-input" required>{(data?.suppliers || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></FieldLabel>
-            <FieldLabel label="القيمة قبل الضريبة"><input type="number" value={pinvForm.subtotal} onChange={(e) => setPinvForm({ ...pinvForm, subtotal: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="نموذج 41 (%)"><select value={pinvForm.withholdingTaxRate} onChange={(e) => setPinvForm({ ...pinvForm, withholdingTaxRate: e.target.value })} className="nmu-input"><option value="1">1% توريدات</option><option value="3">3% مقاولات وخدمات</option><option value="5">5% مهن حرة</option></select></FieldLabel>
-            <FieldLabel label="ضريبة ق.م (%)"><input type="number" value={pinvForm.vatRate} onChange={(e) => setPinvForm({ ...pinvForm, vatRate: e.target.value })} className="nmu-input" /></FieldLabel>
-          </div>
-          <FieldLabel label="البيان" required><input value={pinvForm.description} onChange={(e) => setPinvForm({ ...pinvForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setPinvModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={sinvModal} onClose={() => setSinvModal(false)} title="فاتورة مبيعات إلكترونية (ETA)">
-        <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "SALES_INVOICE", ...sinvForm }, "تم إصدار الفاتورة", () => setSinvModal(false)); }} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="العميل" required><input value={sinvForm.customerName} onChange={(e) => setSinvForm({ ...sinvForm, customerName: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="القيمة" required><input type="number" value={sinvForm.subtotal} onChange={(e) => setSinvForm({ ...sinvForm, subtotal: e.target.value })} className="nmu-input" required /></FieldLabel>
-          </div>
-          <FieldLabel label="البيان" required><input value={sinvForm.description} onChange={(e) => setSinvForm({ ...sinvForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setSinvModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">إصدار</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={payModal} onClose={() => setPayModal(false)} title="سند قبض / صرف">
-        <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "PAYMENT_ENTRY", ...payForm }, "تم ترحيل السند", () => setPayModal(false)); }} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="النوع"><select value={payForm.paymentType} onChange={(e) => setPayForm({ ...payForm, paymentType: e.target.value })} className="nmu-input"><option value="PAY">صرف</option><option value="RECEIVE">قبض</option></select></FieldLabel>
-            <FieldLabel label="المبلغ"><input type="number" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="من حساب"><select value={payForm.paidFromAccountId} onChange={(e) => setPayForm({ ...payForm, paidFromAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-            <FieldLabel label="إلى حساب"><select value={payForm.paidToAccountId} onChange={(e) => setPayForm({ ...payForm, paidToAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setPayModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={accModal} onClose={() => setAccModal(false)} title="حساب جديد بشجرة الحسابات">
-        <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "CREATE_ACCOUNT", ...accForm }, "تم إضافة الحساب", () => setAccModal(false)); }} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="رقم الحساب" required><input value={accForm.accountNumber} onChange={(e) => setAccForm({ ...accForm, accountNumber: e.target.value })} className="nmu-input font-mono" required /></FieldLabel>
-            <FieldLabel label="التصنيف"><select value={accForm.rootType} onChange={(e) => setAccForm({ ...accForm, rootType: e.target.value })} className="nmu-input"><option value="ASSET">الأصول</option><option value="LIABILITY">الالتزامات</option><option value="EXPENSE">المصروفات</option><option value="REVENUE">الإيرادات</option><option value="EQUITY">حقوق الملكية</option></select></FieldLabel>
-          </div>
-          <FieldLabel label="اسم الحساب" required><input value={accForm.name} onChange={(e) => setAccForm({ ...accForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setAccModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={budgetModal} onClose={() => setBudgetModal(false)} title="إضافة موازنة">
-        <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "CREATE_BUDGET", ...budgetForm }, "تم حفظ الموازنة", () => setBudgetModal(false)); }} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="مركز التكلفة"><select value={budgetForm.costCenterId} onChange={(e) => setBudgetForm({ ...budgetForm, costCenterId: e.target.value })} className="nmu-input" required>{(data?.costCenters || []).filter((c: any) => !c.isGroup).map((cc: any) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}</select></FieldLabel>
-            <FieldLabel label="الحساب"><select value={budgetForm.accountId} onChange={(e) => setBudgetForm({ ...budgetForm, accountId: e.target.value })} className="nmu-input" required>{leafAccounts.filter((a: any) => a.rootType === "EXPENSE").map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></FieldLabel>
-          </div>
-          <FieldLabel label="القيمة" required><input type="number" value={budgetForm.budgetAmount} onChange={(e) => setBudgetForm({ ...budgetForm, budgetAmount: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setBudgetModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={Boolean(whtNotice)} onClose={() => setWhtNotice(null)} title="إشعار خصم تحت حساب الضريبة (نموذج 41)">
-        {whtNotice && (
-          <div className="space-y-3 text-[12.5px]">
-            <p><strong>المورد:</strong> {whtNotice.supplier?.name}</p>
-            <p><strong>مبلغ الخصم:</strong> <span className="text-[#931A23] font-bold">{formatEGP(whtNotice.withholdingTaxAmount)}</span></p>
-            <div className="flex justify-end gap-2 print:hidden">
-              <button type="button" onClick={() => setWhtNotice(null)} className="nmu-btn-secondary">إغلاق</button>
-              <button type="button" onClick={() => window.print()} className="nmu-btn-primary"><Printer className="w-4 h-4" /><span>طباعة</span></button>
-            </div>
-          </div>
-        )}
-      </Modal>
 
       <Toast message={toast?.msg || null} tone={toast?.tone} onClose={() => setToast(null)} />
     </NmuShell>

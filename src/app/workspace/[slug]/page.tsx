@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { NmuShell } from "@/components/NmuShell";
 import { PageBanner } from "@/components/PageBanner";
-import { KpiCard, SectionHeader, StatusBadge, FieldLabel, Modal, Toast } from "@/components/UiPrimitives";
+import { KpiCard, SectionHeader, StatusBadge, FieldLabel, InlineTabPanel, Toast } from "@/components/UiPrimitives";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
 import { NMU_WORKSPACES } from "@/lib/workspaces";
 import { WorkspaceDirectorySection } from "@/components/WorkspaceDirectorySection";
@@ -160,6 +160,24 @@ export default function AdminWorkspacePage() {
       }
     >
       <div className="space-y-6">
+        <InlineTabPanel open={userModal} onClose={() => setUserModal(false)} title="إضافة مستخدم جديد للنظام">
+          <form onSubmit={handleCreateUser} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <FieldLabel label="الاسم الكامل" required><input value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} className="nmu-input" required /></FieldLabel>
+              <FieldLabel label="البريد الجامعي" required><input type="email" dir="ltr" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className="nmu-input text-left" required /></FieldLabel>
+              <FieldLabel label="كلمة المرور" required><input type="password" dir="ltr" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} className="nmu-input text-left" required /></FieldLabel>
+              <FieldLabel label="الصلاحية (Role)">
+                <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })} className="nmu-input">
+                  {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </FieldLabel>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setUserModal(false)} className="nmu-btn-secondary">إلغاء</button>
+              <button type="submit" disabled={saving} className="nmu-btn-primary"><ShieldCheck className="w-4 h-4" /><span>إنشاء الحساب</span></button>
+            </div>
+          </form>
+        </InlineTabPanel>
         {/* 1. جودة (Quality) */}
         {slug === "quality" && (
           <div className="nmu-card p-5">
@@ -372,23 +390,6 @@ export default function AdminWorkspacePage() {
           }}
         />
       </div>
-
-      <Modal open={userModal} onClose={() => setUserModal(false)} title="إضافة مستخدم جديد للنظام">
-        <form onSubmit={handleCreateUser} className="space-y-4">
-          <FieldLabel label="الاسم الكامل" required><input value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <FieldLabel label="البريد الجامعي" required><input type="email" dir="ltr" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className="nmu-input text-left" required /></FieldLabel>
-          <FieldLabel label="كلمة المرور" required><input type="password" dir="ltr" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} className="nmu-input text-left" required /></FieldLabel>
-          <FieldLabel label="الصلاحية (Role)">
-            <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })} className="nmu-input">
-              {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setUserModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={saving} className="nmu-btn-primary"><ShieldCheck className="w-4 h-4" /><span>إنشاء الحساب</span></button>
-          </div>
-        </form>
-      </Modal>
 
       <Toast message={toast?.msg || null} tone={toast?.tone} onClose={() => setToast(null)} />
     </NmuShell>

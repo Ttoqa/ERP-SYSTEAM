@@ -31,7 +31,7 @@ import {
   SectionHeader,
   StatusBadge,
   FieldLabel,
-  Modal,
+  InlineTabPanel,
   PrintHeader,
   Toast,
 } from "@/components/UiPrimitives";
@@ -544,6 +544,169 @@ function HrWorkspacesInner() {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* INLINE ACTION TABS FOR HR & PAYROLL (NO POPUPS!) */}
+          <InlineTabPanel open={empModal} onClose={() => setEmpModal(false)} title="تسجيل بيانات موظف جديد (New Employee)">
+            <form onSubmit={handleCreateEmployee} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <FieldLabel label="الاسم الكامل بالعربية" required><input value={empForm.fullName} onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="الرقم القومي" required><input value={empForm.nationalId} onChange={(e) => setEmpForm({ ...empForm, nationalId: e.target.value })} className="nmu-input font-mono" required /></FieldLabel>
+                <FieldLabel label="المسمى الوظيفي" required><input value={empForm.designation} onChange={(e) => setEmpForm({ ...empForm, designation: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="البريد الجامعي"><input type="email" dir="ltr" value={empForm.email} onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })} className="nmu-input text-left bg-[#FFF5F6]" /></FieldLabel>
+                <FieldLabel label="الإدارة / الكلية">
+                  <select value={empForm.departmentId} onChange={(e) => setEmpForm({ ...empForm, departmentId: e.target.value })} className="nmu-input">
+                    <option value="">اختر الإدارة</option>
+                    {(data?.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="الوردية">
+                  <select value={empForm.shiftId} onChange={(e) => setEmpForm({ ...empForm, shiftId: e.target.value })} className="nmu-input">
+                    <option value="">اختر الوردية</option>
+                    {(data?.shifts || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="الراتب الأساسي (EGP)"><input type="number" value={empForm.baseSalary} onChange={(e) => setEmpForm({ ...empForm, baseSalary: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="نسبة الراتب (%)"><input type="number" value={empForm.salaryPercent} onChange={(e) => setEmpForm({ ...empForm, salaryPercent: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setEmpModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الموظف</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={Boolean(statementEmp)} onClose={() => setStatementEmp(null)} title="بيان حالة وظيفية (emp_statement)" subtitle={statementEmp?.fullName}>
+            {statementEmp && (
+              <div className="space-y-4 text-[12.5px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-[#F8FAFC] p-4 rounded-[8px] border border-[#E8ECF2]">
+                  <div><span className="text-[#6B7787]">الاسم:</span> <strong>{statementEmp.fullName}</strong></div>
+                  <div><span className="text-[#6B7787]">الرقم القومي:</span> <strong className="font-mono">{statementEmp.nationalId}</strong></div>
+                  <div><span className="text-[#6B7787]">الوظيفة:</span> <strong>{statementEmp.designation}</strong></div>
+                  <div><span className="text-[#6B7787]">الإدارة:</span> <strong>{statementEmp.department?.name || "—"}</strong></div>
+                </div>
+                <div className="flex justify-end gap-2 print:hidden">
+                  <button type="button" onClick={() => setStatementEmp(null)} className="nmu-btn-secondary">إغلاق</button>
+                  <button type="button" onClick={() => window.print()} className="nmu-btn-primary"><Printer className="w-4 h-4" /><span>طباعة</span></button>
+                </div>
+              </div>
+            )}
+          </InlineTabPanel>
+
+          <InlineTabPanel open={Boolean(slipModal)} onClose={() => setSlipModal(null)} title={`مفردات مرتب ${slipModal?.month || ""}`} subtitle={slipModal?.employee?.fullName}>
+            {slipModal && (
+              <div className="space-y-3 text-[12.5px]">
+                <div className="flex justify-between"><span>إجمالي الاستحقاقات:</span><strong>{formatEGP(slipModal.totalEarnings)}</strong></div>
+                <div className="flex justify-between"><span>إجمالي الاستقطاعات:</span><strong className="text-[#931A23]">{formatEGP(slipModal.totalDeductions)}</strong></div>
+                <div className="flex justify-between font-extrabold text-[#1F7A4D] border-t pt-2"><span>صافي الراتب:</span><span>{formatEGP(slipModal.netPay)}</span></div>
+                <div className="flex justify-end gap-2 print:hidden">
+                  <button type="button" onClick={() => setSlipModal(null)} className="nmu-btn-secondary">إغلاق</button>
+                  <button type="button" onClick={() => window.print()} className="nmu-btn-primary"><Printer className="w-4 h-4" /><span>طباعة</span></button>
+                </div>
+              </div>
+            )}
+          </InlineTabPanel>
+
+          <InlineTabPanel open={permModal} onClose={() => setPermModal(false)} title="طلب إذن حضور / انصراف جديد">
+            <form onSubmit={handleCreatePermission} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <FieldLabel label="الموظف" required>
+                  <select value={permForm.employeeId} onChange={(e) => setPermForm({ ...permForm, employeeId: e.target.value })} className="nmu-input" required>
+                    {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="النوع"><select value={permForm.permissionType} onChange={(e) => setPermForm({ ...permForm, permissionType: e.target.value })} className="nmu-input"><option value="MORNING">صباحي</option><option value="EVENING">مسائي</option></select></FieldLabel>
+                <FieldLabel label="التاريخ"><input type="date" value={permForm.permissionDate} onChange={(e) => setPermForm({ ...permForm, permissionDate: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="من"><input type="time" value={permForm.fromTime} onChange={(e) => setPermForm({ ...permForm, fromTime: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="إلى"><input type="time" value={permForm.toTime} onChange={(e) => setPermForm({ ...permForm, toTime: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="السبب"><input value={permForm.reason} onChange={(e) => setPermForm({ ...permForm, reason: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setPermModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الإذن</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={leaveModal} onClose={() => setLeaveModal(false)} title="تقديم طلب إجازة جديد">
+            <form onSubmit={handleCreateLeave} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <FieldLabel label="الموظف" required>
+                  <select value={leaveForm.employeeId} onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })} className="nmu-input" required>
+                    {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="نوع الإجازة" required>
+                  <select value={leaveForm.leaveTypeId} onChange={(e) => setLeaveForm({ ...leaveForm, leaveTypeId: e.target.value })} className="nmu-input" required>
+                    {(data?.leaveTypes || []).map((lt: any) => <option key={lt.id} value={lt.id}>{lt.name}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="من تاريخ"><input type="date" value={leaveForm.fromDate} onChange={(e) => setLeaveForm({ ...leaveForm, fromDate: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="إلى تاريخ"><input type="date" value={leaveForm.toDate} onChange={(e) => setLeaveForm({ ...leaveForm, toDate: e.target.value })} className="nmu-input" required /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setLeaveModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">تقديم الطلب</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={manualModal} onClose={() => setManualModal(false)} title="إدخال حضور يدوي جديد">
+            <form onSubmit={handleCreateManualAttendance} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <FieldLabel label="الموظف" required>
+                  <select value={manualForm.employeeId} onChange={(e) => setManualForm({ ...manualForm, employeeId: e.target.value })} className="nmu-input" required>
+                    {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="الشهر"><input value={manualForm.month} onChange={(e) => setManualForm({ ...manualForm, month: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
+                <FieldLabel label="المطلوب"><input type="number" value={manualForm.requiredWorkingDays} onChange={(e) => setManualForm({ ...manualForm, requiredWorkingDays: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="الفعلي"><input type="number" value={manualForm.actualAttendedDays} onChange={(e) => setManualForm({ ...manualForm, actualAttendedDays: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setManualModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={penaltyModal} onClose={() => setPenaltyModal(false)} title="تسجيل جزاء إداري جديد">
+            <form onSubmit={handleCreatePenalty} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <FieldLabel label="الموظف" required>
+                  <select value={penaltyForm.employeeId} onChange={(e) => setPenaltyForm({ ...penaltyForm, employeeId: e.target.value })} className="nmu-input" required>
+                    {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="نوع الجزاء" required>
+                  <select value={penaltyForm.penaltyTypeId} onChange={(e) => setPenaltyForm({ ...penaltyForm, penaltyTypeId: e.target.value })} className="nmu-input" required>
+                    {(data?.penaltyTypes || []).map((pt: any) => <option key={pt.id} value={pt.id}>{pt.name}</option>)}
+                  </select>
+                </FieldLabel>
+                <FieldLabel label="الشهر"><input value={penaltyForm.applicableMonth} onChange={(e) => setPenaltyForm({ ...penaltyForm, applicableMonth: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
+                <FieldLabel label="القيمة"><input type="number" step="0.5" value={penaltyForm.value} onChange={(e) => setPenaltyForm({ ...penaltyForm, value: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setPenaltyModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الجزاء</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
+          <InlineTabPanel open={policyModal} onClose={() => setPolicyModal(false)} title="إضافة سياسة بدل أو مكافأة">
+            <form onSubmit={handleCreatePolicy} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <FieldLabel label="النوع"><select value={policyForm.policyKind} onChange={(e) => setPolicyForm({ ...policyForm, policyKind: e.target.value })} className="nmu-input"><option value="ALLOWANCE">بدل</option><option value="BONUS">مكافأة</option></select></FieldLabel>
+                <FieldLabel label="الأساس"><select value={policyForm.calculationBase} onChange={(e) => setPolicyForm({ ...policyForm, calculationBase: e.target.value })} className="nmu-input"><option value="GRADE_BASIC">نسبة من الأساسي</option><option value="FIXED">مبلغ ثابت</option></select></FieldLabel>
+                <FieldLabel label="اسم السياسة" required><input value={policyForm.name} onChange={(e) => setPolicyForm({ ...policyForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
+                <FieldLabel label="النسبة (%)"><input type="number" value={policyForm.ratePercent} onChange={(e) => setPolicyForm({ ...policyForm, ratePercent: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="المبلغ الثابت"><input type="number" value={policyForm.fixedAmount} onChange={(e) => setPolicyForm({ ...policyForm, fixedAmount: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setPolicyModal(false)} className="nmu-btn-secondary">إلغاء</button>
+                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ السياسة</button>
+              </div>
+            </form>
+          </InlineTabPanel>
+
           {/* 1. الموارد البشرية (HR) */}
           {ws === "hr" && (
             <>
@@ -1346,171 +1509,6 @@ function HrWorkspacesInner() {
           )}
         </div>
       )}
-
-      {/* MODALS */}
-      <Modal open={empModal} onClose={() => setEmpModal(false)} title="تسجيل بيانات موظف جديد">
-        <form onSubmit={handleCreateEmployee} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <FieldLabel label="الاسم الكامل بالعربية" required><input value={empForm.fullName} onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="الرقم القومي" required><input value={empForm.nationalId} onChange={(e) => setEmpForm({ ...empForm, nationalId: e.target.value })} className="nmu-input font-mono" required /></FieldLabel>
-            <FieldLabel label="المسمى الوظيفي" required><input value={empForm.designation} onChange={(e) => setEmpForm({ ...empForm, designation: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="البريد الجامعي"><input type="email" dir="ltr" value={empForm.email} onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })} className="nmu-input text-left bg-[#FFF5F6]" /></FieldLabel>
-            <FieldLabel label="الإدارة / الكلية">
-              <select value={empForm.departmentId} onChange={(e) => setEmpForm({ ...empForm, departmentId: e.target.value })} className="nmu-input">
-                <option value="">اختر الإدارة</option>
-                {(data?.departments || []).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </FieldLabel>
-            <FieldLabel label="الوردية">
-              <select value={empForm.shiftId} onChange={(e) => setEmpForm({ ...empForm, shiftId: e.target.value })} className="nmu-input">
-                <option value="">اختر الوردية</option>
-                {(data?.shifts || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </FieldLabel>
-            <FieldLabel label="الراتب الأساسي (EGP)"><input type="number" value={empForm.baseSalary} onChange={(e) => setEmpForm({ ...empForm, baseSalary: e.target.value })} className="nmu-input" /></FieldLabel>
-            <FieldLabel label="نسبة الراتب (%)"><input type="number" value={empForm.salaryPercent} onChange={(e) => setEmpForm({ ...empForm, salaryPercent: e.target.value })} className="nmu-input" /></FieldLabel>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setEmpModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الموظف</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={Boolean(statementEmp)} onClose={() => setStatementEmp(null)} title="بيان حالة وظيفية (emp_statement)" subtitle={statementEmp?.fullName}>
-        {statementEmp && (
-          <div className="space-y-4 text-[12.5px]">
-            <div className="grid grid-cols-2 gap-3 bg-[#F8FAFC] p-4 rounded-[8px] border border-[#E8ECF2]">
-              <div><span className="text-[#6B7787]">الاسم:</span> <strong>{statementEmp.fullName}</strong></div>
-              <div><span className="text-[#6B7787]">الرقم القومي:</span> <strong className="font-mono">{statementEmp.nationalId}</strong></div>
-              <div><span className="text-[#6B7787]">الوظيفة:</span> <strong>{statementEmp.designation}</strong></div>
-              <div><span className="text-[#6B7787]">الإدارة:</span> <strong>{statementEmp.department?.name || "—"}</strong></div>
-            </div>
-            <div className="flex justify-end gap-2 print:hidden">
-              <button type="button" onClick={() => setStatementEmp(null)} className="nmu-btn-secondary">إغلاق</button>
-              <button type="button" onClick={() => window.print()} className="nmu-btn-primary"><Printer className="w-4 h-4" /><span>طباعة</span></button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={Boolean(slipModal)} onClose={() => setSlipModal(null)} title={`مفردات مرتب ${slipModal?.month || ""}`} subtitle={slipModal?.employee?.fullName}>
-        {slipModal && (
-          <div className="space-y-3 text-[12.5px]">
-            <div className="flex justify-between"><span>إجمالي الاستحقاقات:</span><strong>{formatEGP(slipModal.totalEarnings)}</strong></div>
-            <div className="flex justify-between"><span>إجمالي الاستقطاعات:</span><strong className="text-[#931A23]">{formatEGP(slipModal.totalDeductions)}</strong></div>
-            <div className="flex justify-between font-extrabold text-[#1F7A4D] border-t pt-2"><span>صافي الراتب:</span><span>{formatEGP(slipModal.netPay)}</span></div>
-            <div className="flex justify-end gap-2 print:hidden">
-              <button type="button" onClick={() => setSlipModal(null)} className="nmu-btn-secondary">إغلاق</button>
-              <button type="button" onClick={() => window.print()} className="nmu-btn-primary"><Printer className="w-4 h-4" /><span>طباعة</span></button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <Modal open={permModal} onClose={() => setPermModal(false)} title="طلب إذن حضور / انصراف جديد">
-        <form onSubmit={handleCreatePermission} className="space-y-4">
-          <FieldLabel label="الموظف" required>
-            <select value={permForm.employeeId} onChange={(e) => setPermForm({ ...permForm, employeeId: e.target.value })} className="nmu-input" required>
-              {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-            </select>
-          </FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="النوع"><select value={permForm.permissionType} onChange={(e) => setPermForm({ ...permForm, permissionType: e.target.value })} className="nmu-input"><option value="MORNING">صباحي</option><option value="EVENING">مسائي</option></select></FieldLabel>
-            <FieldLabel label="التاريخ"><input type="date" value={permForm.permissionDate} onChange={(e) => setPermForm({ ...permForm, permissionDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="من"><input type="time" value={permForm.fromTime} onChange={(e) => setPermForm({ ...permForm, fromTime: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="إلى"><input type="time" value={permForm.toTime} onChange={(e) => setPermForm({ ...permForm, toTime: e.target.value })} className="nmu-input" required /></FieldLabel>
-          </div>
-          <FieldLabel label="السبب"><input value={permForm.reason} onChange={(e) => setPermForm({ ...permForm, reason: e.target.value })} className="nmu-input" /></FieldLabel>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setPermModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={leaveModal} onClose={() => setLeaveModal(false)} title="تقديم طلب إجازة">
-        <form onSubmit={handleCreateLeave} className="space-y-4">
-          <FieldLabel label="الموظف" required>
-            <select value={leaveForm.employeeId} onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })} className="nmu-input" required>
-              {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-            </select>
-          </FieldLabel>
-          <FieldLabel label="نوع الإجازة" required>
-            <select value={leaveForm.leaveTypeId} onChange={(e) => setLeaveForm({ ...leaveForm, leaveTypeId: e.target.value })} className="nmu-input" required>
-              {(data?.leaveTypes || []).map((lt: any) => <option key={lt.id} value={lt.id}>{lt.name}</option>)}
-            </select>
-          </FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="من تاريخ"><input type="date" value={leaveForm.fromDate} onChange={(e) => setLeaveForm({ ...leaveForm, fromDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-            <FieldLabel label="إلى تاريخ"><input type="date" value={leaveForm.toDate} onChange={(e) => setLeaveForm({ ...leaveForm, toDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setLeaveModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">تقديم</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={manualModal} onClose={() => setManualModal(false)} title="إدخال حضور يدوي">
-        <form onSubmit={handleCreateManualAttendance} className="space-y-4">
-          <FieldLabel label="الموظف" required>
-            <select value={manualForm.employeeId} onChange={(e) => setManualForm({ ...manualForm, employeeId: e.target.value })} className="nmu-input" required>
-              {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-            </select>
-          </FieldLabel>
-          <div className="grid grid-cols-3 gap-3">
-            <FieldLabel label="الشهر"><input value={manualForm.month} onChange={(e) => setManualForm({ ...manualForm, month: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
-            <FieldLabel label="المطلوب"><input type="number" value={manualForm.requiredWorkingDays} onChange={(e) => setManualForm({ ...manualForm, requiredWorkingDays: e.target.value })} className="nmu-input" /></FieldLabel>
-            <FieldLabel label="الفعلي"><input type="number" value={manualForm.actualAttendedDays} onChange={(e) => setManualForm({ ...manualForm, actualAttendedDays: e.target.value })} className="nmu-input" /></FieldLabel>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setManualModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={penaltyModal} onClose={() => setPenaltyModal(false)} title="تسجيل جزاء إداري">
-        <form onSubmit={handleCreatePenalty} className="space-y-4">
-          <FieldLabel label="الموظف" required>
-            <select value={penaltyForm.employeeId} onChange={(e) => setPenaltyForm({ ...penaltyForm, employeeId: e.target.value })} className="nmu-input" required>
-              {(data?.employees || []).map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
-            </select>
-          </FieldLabel>
-          <FieldLabel label="نوع الجزاء" required>
-            <select value={penaltyForm.penaltyTypeId} onChange={(e) => setPenaltyForm({ ...penaltyForm, penaltyTypeId: e.target.value })} className="nmu-input" required>
-              {(data?.penaltyTypes || []).map((pt: any) => <option key={pt.id} value={pt.id}>{pt.name}</option>)}
-            </select>
-          </FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="الشهر"><input value={penaltyForm.applicableMonth} onChange={(e) => setPenaltyForm({ ...penaltyForm, applicableMonth: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
-            <FieldLabel label="القيمة"><input type="number" step="0.5" value={penaltyForm.value} onChange={(e) => setPenaltyForm({ ...penaltyForm, value: e.target.value })} className="nmu-input" /></FieldLabel>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setPenaltyModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={policyModal} onClose={() => setPolicyModal(false)} title="إضافة سياسة بدل أو مكافأة">
-        <form onSubmit={handleCreatePolicy} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="النوع"><select value={policyForm.policyKind} onChange={(e) => setPolicyForm({ ...policyForm, policyKind: e.target.value })} className="nmu-input"><option value="ALLOWANCE">بدل</option><option value="BONUS">مكافأة</option></select></FieldLabel>
-            <FieldLabel label="الأساس"><select value={policyForm.calculationBase} onChange={(e) => setPolicyForm({ ...policyForm, calculationBase: e.target.value })} className="nmu-input"><option value="GRADE_BASIC">نسبة من الأساسي</option><option value="FIXED">مبلغ ثابت</option></select></FieldLabel>
-          </div>
-          <FieldLabel label="اسم السياسة" required><input value={policyForm.name} onChange={(e) => setPolicyForm({ ...policyForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
-            <FieldLabel label="النسبة (%)"><input type="number" value={policyForm.ratePercent} onChange={(e) => setPolicyForm({ ...policyForm, ratePercent: e.target.value })} className="nmu-input" /></FieldLabel>
-            <FieldLabel label="المبلغ الثابت"><input type="number" value={policyForm.fixedAmount} onChange={(e) => setPolicyForm({ ...policyForm, fixedAmount: e.target.value })} className="nmu-input" /></FieldLabel>
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setPolicyModal(false)} className="nmu-btn-secondary">إلغاء</button>
-            <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ</button>
-          </div>
-        </form>
-      </Modal>
 
       <Toast message={toast?.msg || null} tone={toast?.tone} onClose={() => setToast(null)} />
     </NmuShell>

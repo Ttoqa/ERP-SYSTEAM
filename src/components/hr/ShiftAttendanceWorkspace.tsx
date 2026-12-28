@@ -38,7 +38,7 @@ import {
   SectionHeader,
   StatusBadge,
   FieldLabel,
-  Modal,
+  InlineTabPanel,
   PrintHeader,
 } from "@/components/UiPrimitives";
 import { ATTENDANCE_STATUS_LABELS, formatEGP } from "@/lib/format";
@@ -1654,11 +1654,11 @@ export function ShiftAttendanceWorkspace({
       )}
 
       {/* ===================================================================== */}
-      {/* ALL MODALS FOR SHIFT & ATTENDANCE                                     */}
+      {/* ALL INLINE ACTION TABS FOR SHIFT & ATTENDANCE (NO POPUPS!)            */}
       {/* ===================================================================== */}
-      <Modal open={shiftTypeModal} onClose={() => setShiftTypeModal(false)} title="إضافة نوع فترة جديد (Shift Type)">
+      <InlineTabPanel open={shiftTypeModal} onClose={() => setShiftTypeModal(false)} title="إضافة نوع فترة جديد (Shift Type)" backLabel="العودة لأنواع الفترات">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_SHIFT_TYPE", ...shiftForm }, "تم إضافة نوع الفترة", () => setShiftTypeModal(false)); }} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <FieldLabel label="اسم الفترة" required><input value={shiftForm.name} onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="لون الـ Roster"><input type="color" value={shiftForm.color} onChange={(e) => setShiftForm({ ...shiftForm, color: e.target.value })} className="nmu-input h-10 p-1" /></FieldLabel>
             <FieldLabel label="وقت البدء"><input type="time" value={shiftForm.startTime} onChange={(e) => setShiftForm({ ...shiftForm, startTime: e.target.value })} className="nmu-input" required /></FieldLabel>
@@ -1675,13 +1675,13 @@ export function ShiftAttendanceWorkspace({
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={shiftAssignModal} onClose={() => setShiftAssignModal(false)} title="تخصيص فترة لموظف (Shift Assignment)">
+      <InlineTabPanel open={shiftAssignModal} onClose={() => setShiftAssignModal(false)} title="تخصيص فترة لموظف (Shift Assignment)" backLabel="العودة لتخصيص الفترات">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_SHIFT_ASSIGNMENT", ...assignForm }, "تم تخصيص الفترة", () => setShiftAssignModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={assignForm.employeeId} onChange={(e) => setAssignForm({ ...assignForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <FieldLabel label="نوع الفترة" required><select value={assignForm.shiftId} onChange={(e) => setAssignForm({ ...assignForm, shiftId: e.target.value })} className="nmu-input" required>{data.shiftTypes.map((st: any) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FieldLabel label="الموظف" required><select value={assignForm.employeeId} onChange={(e) => setAssignForm({ ...assignForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
+            <FieldLabel label="نوع الفترة" required><select value={assignForm.shiftId} onChange={(e) => setAssignForm({ ...assignForm, shiftId: e.target.value })} className="nmu-input" required>{data.shiftTypes.map((st: any) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></FieldLabel>
             <FieldLabel label="تاريخ البدء" required><input type="date" value={assignForm.startDate} onChange={(e) => setAssignForm({ ...assignForm, startDate: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="تاريخ الانتهاء"><input type="date" value={assignForm.endDate} onChange={(e) => setAssignForm({ ...assignForm, endDate: e.target.value })} className="nmu-input" /></FieldLabel>
           </div>
@@ -1690,36 +1690,40 @@ export function ShiftAttendanceWorkspace({
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={scheduleModal} onClose={() => setScheduleModal(false)} title="إضافة جدول فترات (Shift Schedule)">
+      <InlineTabPanel open={scheduleModal} onClose={() => setScheduleModal(false)} title="إضافة جدول فترات (Shift Schedule)" backLabel="العودة لجداول الفترات">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_SHIFT_SCHEDULE", ...scheduleForm }, "تم إضافة جدول الفترات", () => setScheduleModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="اسم الجدول" required><input value={scheduleForm.name} onChange={(e) => setScheduleForm({ ...scheduleForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <FieldLabel label="نوع الفترة" required><select value={scheduleForm.shiftId} onChange={(e) => setScheduleForm({ ...scheduleForm, shiftId: e.target.value })} className="nmu-input" required>{data.shiftTypes.map((st: any) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></FieldLabel>
-          <FieldLabel label="أيام التكرار"><input value={scheduleForm.repeatOnDays} onChange={(e) => setScheduleForm({ ...scheduleForm, repeatOnDays: e.target.value })} className="nmu-input" /></FieldLabel>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <FieldLabel label="اسم الجدول" required><input value={scheduleForm.name} onChange={(e) => setScheduleForm({ ...scheduleForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
+            <FieldLabel label="نوع الفترة" required><select value={scheduleForm.shiftId} onChange={(e) => setScheduleForm({ ...scheduleForm, shiftId: e.target.value })} className="nmu-input" required>{data.shiftTypes.map((st: any) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></FieldLabel>
+            <FieldLabel label="أيام التكرار"><input value={scheduleForm.repeatOnDays} onChange={(e) => setScheduleForm({ ...scheduleForm, repeatOnDays: e.target.value })} className="nmu-input" /></FieldLabel>
+          </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setScheduleModal(false)} className="nmu-btn-secondary">إلغاء</button>
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={scheduleAssignModal} onClose={() => setScheduleAssignModal(false)} title="جدول تخصيص الفترة (Shift Schedule Assignment)">
+      <InlineTabPanel open={scheduleAssignModal} onClose={() => setScheduleAssignModal(false)} title="جدول تخصيص الفترة (Shift Schedule Assignment)" backLabel="العودة">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_SHIFT_SCHEDULE_ASSIGNMENT", ...schedAssignForm }, "تم تخصيص جدول الفترات", () => setScheduleAssignModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={schedAssignForm.employeeId} onChange={(e) => setSchedAssignForm({ ...schedAssignForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <FieldLabel label="جدول الفترات" required><select value={schedAssignForm.shiftScheduleId} onChange={(e) => setSchedAssignForm({ ...schedAssignForm, shiftScheduleId: e.target.value })} className="nmu-input" required>{data.shiftSchedules.map((sc: any) => <option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></FieldLabel>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldLabel label="الموظف" required><select value={schedAssignForm.employeeId} onChange={(e) => setSchedAssignForm({ ...schedAssignForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
+            <FieldLabel label="جدول الفترات" required><select value={schedAssignForm.shiftScheduleId} onChange={(e) => setSchedAssignForm({ ...schedAssignForm, shiftScheduleId: e.target.value })} className="nmu-input" required>{data.shiftSchedules.map((sc: any) => <option key={sc.id} value={sc.id}>{sc.name}</option>)}</select></FieldLabel>
+          </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setScheduleAssignModal(false)} className="nmu-btn-secondary">إلغاء</button>
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={shiftReqModal} onClose={() => setShiftReqModal(false)} title="طلب التغيير (Shift Request)">
+      <InlineTabPanel open={shiftReqModal} onClose={() => setShiftReqModal(false)} title="طلب التغيير (Shift Request)" backLabel="العودة لطلبات التغيير">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_SHIFT_REQUEST", ...shiftReqForm }, "تم تقديم طلب التغيير", () => setShiftReqModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={shiftReqForm.employeeId} onChange={(e) => setShiftReqForm({ ...shiftReqForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <FieldLabel label="الفترة المطلوبة" required><select value={shiftReqForm.shiftId} onChange={(e) => setShiftReqForm({ ...shiftReqForm, shiftId: e.target.value })} className="nmu-input" required>{data.shiftTypes.map((st: any) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FieldLabel label="الموظف" required><select value={shiftReqForm.employeeId} onChange={(e) => setShiftReqForm({ ...shiftReqForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
+            <FieldLabel label="الفترة المطلوبة" required><select value={shiftReqForm.shiftId} onChange={(e) => setShiftReqForm({ ...shiftReqForm, shiftId: e.target.value })} className="nmu-input" required>{data.shiftTypes.map((st: any) => <option key={st.id} value={st.id}>{st.name}</option>)}</select></FieldLabel>
             <FieldLabel label="من تاريخ" required><input type="date" value={shiftReqForm.fromDate} onChange={(e) => setShiftReqForm({ ...shiftReqForm, fromDate: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="إلى تاريخ" required><input type="date" value={shiftReqForm.toDate} onChange={(e) => setShiftReqForm({ ...shiftReqForm, toDate: e.target.value })} className="nmu-input" required /></FieldLabel>
           </div>
@@ -1729,12 +1733,12 @@ export function ShiftAttendanceWorkspace({
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={attModal} onClose={() => setAttModal(false)} title="إضافة الحضور (Add Attendance)">
+      <InlineTabPanel open={attModal} onClose={() => setAttModal(false)} title="إضافة الحضور (Add Attendance)" backLabel="العودة لسجل الحضور">
         <form onSubmit={handleAddSingleAttendance} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={singleAttForm.employeeId} onChange={(e) => setSingleAttForm({ ...singleAttForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <FieldLabel label="الموظف" required><select value={singleAttForm.employeeId} onChange={(e) => setSingleAttForm({ ...singleAttForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
             <FieldLabel label="التاريخ" required><input type="date" value={singleAttForm.date} onChange={(e) => setSingleAttForm({ ...singleAttForm, date: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="الحالة">
               <select value={singleAttForm.status} onChange={(e) => setSingleAttForm({ ...singleAttForm, status: e.target.value })} className="nmu-input">
@@ -1753,12 +1757,12 @@ export function ShiftAttendanceWorkspace({
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={attReqModal} onClose={() => setAttReqModal(false)} title="إضافة طلب حضور (Attendance Request)">
+      <InlineTabPanel open={attReqModal} onClose={() => setAttReqModal(false)} title="إضافة طلب حضور (Attendance Request)" backLabel="العودة لطلبات الحضور">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_ATTENDANCE_REQUEST", ...attReqForm }, "تم تقديم طلب الحضور", () => setAttReqModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={attReqForm.employeeId} onChange={(e) => setAttReqForm({ ...attReqForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FieldLabel label="الموظف" required><select value={attReqForm.employeeId} onChange={(e) => setAttReqForm({ ...attReqForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
             <FieldLabel label="من تاريخ" required><input type="date" value={attReqForm.fromDate} onChange={(e) => setAttReqForm({ ...attReqForm, fromDate: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="إلى تاريخ" required><input type="date" value={attReqForm.toDate} onChange={(e) => setAttReqForm({ ...attReqForm, toDate: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="السبب (Reason)">
@@ -1767,16 +1771,16 @@ export function ShiftAttendanceWorkspace({
                 <option value="WORK_FROM_HOME">العمل من المنزل (Work From Home)</option>
               </select>
             </FieldLabel>
-            <div className="flex items-center gap-4 pt-6">
-              <label className="inline-flex items-center gap-2 text-[12px] font-bold">
-                <input type="checkbox" checked={attReqForm.isPaid} onChange={(e) => setAttReqForm({ ...attReqForm, isPaid: e.target.checked })} className="accent-[#931A23]" />
-                <span>مدفوع الأجر (Paid)</span>
-              </label>
-              <label className="inline-flex items-center gap-2 text-[12px] font-bold">
-                <input type="checkbox" checked={attReqForm.halfDay} onChange={(e) => setAttReqForm({ ...attReqForm, halfDay: e.target.checked })} className="accent-[#931A23]" />
-                <span>نصف يوم</span>
-              </label>
-            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <label className="inline-flex items-center gap-2 text-[12px] font-bold">
+              <input type="checkbox" checked={attReqForm.isPaid} onChange={(e) => setAttReqForm({ ...attReqForm, isPaid: e.target.checked })} className="accent-[#931A23]" />
+              <span>مدفوع الأجر (Paid)</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-[12px] font-bold">
+              <input type="checkbox" checked={attReqForm.halfDay} onChange={(e) => setAttReqForm({ ...attReqForm, halfDay: e.target.checked })} className="accent-[#931A23]" />
+              <span>نصف يوم</span>
+            </label>
           </div>
           <FieldLabel label="التفاصيل"><input value={attReqForm.explanation} onChange={(e) => setAttReqForm({ ...attReqForm, explanation: e.target.value })} className="nmu-input" /></FieldLabel>
           <div className="flex justify-end gap-2">
@@ -1784,27 +1788,27 @@ export function ShiftAttendanceWorkspace({
             <button type="submit" disabled={busy} className="nmu-btn-primary">تقديم الطلب</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={checkinModal} onClose={() => setCheckinModal(false)} title="إضافة بصمة (Employee Checkin)">
+      <InlineTabPanel open={checkinModal} onClose={() => setCheckinModal(false)} title="إضافة بصمة (Employee Checkin)" backLabel="العودة لسجل البصمات">
         <form onSubmit={handleAddCheckin} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={checkinForm.employeeId} onChange={(e) => setCheckinForm({ ...checkinForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <FieldLabel label="الموظف" required><select value={checkinForm.employeeId} onChange={(e) => setCheckinForm({ ...checkinForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
             <FieldLabel label="نوع السجل"><select value={checkinForm.logType} onChange={(e) => setCheckinForm({ ...checkinForm, logType: e.target.value })} className="nmu-input"><option value="IN">IN (دخول)</option><option value="OUT">OUT (خروج)</option></select></FieldLabel>
             <FieldLabel label="Device ID"><input value={checkinForm.deviceId} onChange={(e) => setCheckinForm({ ...checkinForm, deviceId: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
+            <FieldLabel label="الوقت"><input dir="ltr" value={checkinForm.timestamp} onChange={(e) => setCheckinForm({ ...checkinForm, timestamp: e.target.value })} className="nmu-input text-left font-mono" required /></FieldLabel>
           </div>
-          <FieldLabel label="الوقت"><input dir="ltr" value={checkinForm.timestamp} onChange={(e) => setCheckinForm({ ...checkinForm, timestamp: e.target.value })} className="nmu-input text-left font-mono" required /></FieldLabel>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setCheckinModal(false)} className="nmu-btn-secondary">إلغاء</button>
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={timesheetModal} onClose={() => setTimesheetModal(false)} title="إضافة ساعات عمل (Timesheet)">
+      <InlineTabPanel open={timesheetModal} onClose={() => setTimesheetModal(false)} title="إضافة ساعات عمل (Timesheet)" backLabel="العودة لساعات العمل">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_TIMESHEET", ...tsForm }, "تم حفظ سجل ساعات العمل", () => setTimesheetModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="الموظف" required><select value={tsForm.employeeId} onChange={(e) => setTsForm({ ...tsForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <FieldLabel label="الموظف" required><select value={tsForm.employeeId} onChange={(e) => setTsForm({ ...tsForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
             <FieldLabel label="المشروع"><input value={tsForm.project} onChange={(e) => setTsForm({ ...tsForm, project: e.target.value })} className="nmu-input" required /></FieldLabel>
             <FieldLabel label="نوع النشاط"><input value={tsForm.activityType} onChange={(e) => setTsForm({ ...tsForm, activityType: e.target.value })} className="nmu-input" /></FieldLabel>
             <FieldLabel label="التاريخ"><input type="date" value={tsForm.date} onChange={(e) => setTsForm({ ...tsForm, date: e.target.value })} className="nmu-input" required /></FieldLabel>
@@ -1815,18 +1819,20 @@ export function ShiftAttendanceWorkspace({
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
 
-      <Modal open={holidayModal} onClose={() => setHolidayModal(false)} title="إضافة يوم عطلة رسمية (Holiday)">
+      <InlineTabPanel open={holidayModal} onClose={() => setHolidayModal(false)} title="إضافة يوم عطلة رسمية (Holiday)" backLabel="العودة لتقرير العطلات">
         <form onSubmit={(e) => { e.preventDefault(); runCmd({ action: "CREATE_HOLIDAY", ...holidayForm }, "تم إضافة العطلة الرسمية", () => setHolidayModal(false)); }} className="space-y-3.5">
-          <FieldLabel label="التاريخ" required><input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm({ ...holidayForm, date: e.target.value })} className="nmu-input" required /></FieldLabel>
-          <FieldLabel label="وصف العطلة" required><input value={holidayForm.description} onChange={(e) => setHolidayForm({ ...holidayForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FieldLabel label="التاريخ" required><input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm({ ...holidayForm, date: e.target.value })} className="nmu-input" required /></FieldLabel>
+            <FieldLabel label="وصف العطلة" required><input value={holidayForm.description} onChange={(e) => setHolidayForm({ ...holidayForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
+          </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setHolidayModal(false)} className="nmu-btn-secondary">إلغاء</button>
             <button type="submit" disabled={busy} className="nmu-btn-primary">حفظ</button>
           </div>
         </form>
-      </Modal>
+      </InlineTabPanel>
     </div>
   );
 }

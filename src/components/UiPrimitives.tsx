@@ -115,6 +115,78 @@ export function FieldLabel({
   );
 }
 
+export function InlineTabPanel({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  backLabel = "العودة للشاشة الرئيسية",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  backLabel?: string;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (open && ref.current) {
+      ref.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [open, title]);
+
+  if (!open) return null;
+  return (
+    <div ref={ref} className="space-y-3 scroll-mt-24">
+      {/* Module Active Tab Bar */}
+      <div className="nmu-card p-2 flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] print:hidden">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-bold text-[#3E4A59] bg-white border border-[#DCE2EB] hover:border-[#931A23] hover:text-[#931A23] transition-colors"
+          >
+            <span>→</span>
+            <span>{backLabel}</span>
+          </button>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[6px] bg-[#931A23] text-white text-[12px] font-extrabold shadow-sm">
+            <span>{title}</span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-4 h-4 rounded hover:bg-white/20 flex items-center justify-center text-[11px]"
+              title="إغلاق التبويب"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        <span className="text-[11px] text-[#6B7787] px-2">تبويب مفتوح داخل القسم</span>
+      </div>
+
+      {/* Inline Full-Width Tab Content */}
+      <div className="bg-white border border-[#E8ECF2] rounded-[10px] overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#E8ECF2] flex items-center justify-between gap-3 bg-[#F7F8FA]">
+          <div>
+            <h3 className="text-[16px] font-extrabold text-[#0F2239]">{title}</h3>
+            {subtitle ? <p className="text-[12px] text-[#6B7787] mt-0.5">{subtitle}</p> : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-1.5 rounded-[6px] border border-[#DCE2EB] bg-white text-[#6B7787] hover:text-[#931A23] text-[12px] font-bold print:hidden"
+          >
+            إغلاق التبويب ✕
+          </button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export function Modal({
   open,
   onClose,
