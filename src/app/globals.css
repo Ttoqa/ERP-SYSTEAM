@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --nmu-crimson: #931A23;
+  --nmu-navy: #0F2239;
+  --nmu-teal: #008B9B;
+  --nmu-canvas: #F7F8FA;
+  --nmu-surface: #FFFFFF;
+  --nmu-border: #E8ECF2;
+  --nmu-input-border: #DCE2EB;
+  --nmu-body: #3E4A59;
+  --nmu-muted: #6B7787;
+}
+
+html {
+  direction: rtl;
+  font-family: "Noto Kufi Arabic", "Segoe UI", Tahoma, sans-serif;
+  background-color: #F7F8FA;
+  color: #0F2239;
+}
+
+body {
+  background-color: #F7F8FA;
+  color: #3E4A59;
+  min-height: 100vh;
+  margin: 0;
+}
+
+/* Crisp Architectural NMU Form Controls */
+.nmu-input {
+  width: 100%;
+  background-color: #FFFFFF;
+  border: 1px solid #DCE2EB;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #0F2239;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nmu-input::placeholder {
+  color: #94A0B0;
+}
+
+.nmu-input:focus {
+  border-color: #931A23;
+  box-shadow: 0 0 0 1px rgba(147, 26, 35, 0.25);
+}
+
+.nmu-input:disabled,
+.nmu-input[readonly] {
+  background-color: #F2F4F8;
+  color: #3E4A59;
+}
+
+.nmu-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: #931A23;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 18px;
+  border-radius: 6px;
+  border: 1px solid #931A23;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+}
+
+.nmu-btn-primary:hover {
+  background-color: #76141B;
+}
+
+.nmu-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.nmu-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: #FFFFFF;
+  color: #0F2239;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 15px;
+  border-radius: 6px;
+  border: 1px solid #DCE2EB;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  cursor: pointer;
+}
+
+.nmu-btn-secondary:hover {
+  background-color: #F8F9FC;
+  border-color: #CBD5E1;
+}
+
+.nmu-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E8ECF2;
+  border-radius: 10px;
+}
+
+/* Signature Hero Portal Row Hover Micro-Interaction from 192.168.1.20 */
+.nmu-portal-row {
+  position: relative;
+  transition: background-color 0.18s ease;
+}
+
+.nmu-portal-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 0px;
+  background-color: var(--row-accent, #931A23);
+  transition: width 0.18s ease;
+}
+
+.nmu-portal-row:hover {
+  background-color: #F8F9FC;
+}
+
+.nmu-portal-row:hover::before {
+  width: 3.5px;
+}
+
+.nmu-portal-row:hover .nmu-portal-icon {
+  background-color: var(--row-accent, #931A23);
+  color: #FFFFFF;
+}
+
+.nmu-portal-row:hover .nmu-portal-chevron {
+  color: var(--row-accent, #931A23);
+}
+
+/* Official NMU Printable View Styling */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  body {
+    background-color: #FFFFFF !important;
+    color: #0F2239 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print\:block {
+    display: block !important;
+  }
+
+  .nmu-card {
+    border: 1px solid #CBD5E1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+}

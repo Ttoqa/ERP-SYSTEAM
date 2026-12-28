@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 72" fill="none">
+  <!-- NMU Geometric Crimson Kufic Emblem (Right side for RTL) -->
+  <g transform="translate(192, 6)">
+    <rect x="0" y="0" width="60" height="60" rx="4" fill="#931A23"/>
+    <!-- Architectural Geometric NMU Kufic Monogram -->
+    <path d="M10 49V13H17.5V35.5L25.5 22V49H19.5V34.5L13 46V49H10Z" fill="#FFFFFF"/>
+    <path d="M29 49V13H35.5V41.5H42.5V13H49V49H29Z" fill="#FFFFFF"/>
+    <rect x="29" y="13" width="20" height="6" fill="#FFFFFF" opacity="0.22"/>
+    <rect x="10" y="45" width="39" height="4" fill="#FFFFFF"/>
+    <rect x="19.5" y="13" width="6" height="6" fill="#FFFFFF"/>
+  </g>
+  <!-- Crisp Arabic Title Lockup matching official NMU horizontal mark -->
+  <text x="180" y="25" text-anchor="end" font-family="Noto Kufi Arabic, Segoe UI, sans-serif" font-size="14.5" font-weight="800" fill="#5A6472">جـــامـــعـــة</text>
+  <text x="180" y="44" text-anchor="end" font-family="Noto Kufi Arabic, Segoe UI, sans-serif" font-size="16" font-weight="800" fill="#4A5568">المنصـورة</text>
+  <text x="180" y="63" text-anchor="end" font-family="Noto Kufi Arabic, Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#5A6472">الجـديــدة</text>
+</svg>

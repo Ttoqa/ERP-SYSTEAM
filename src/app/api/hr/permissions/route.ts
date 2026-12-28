@@ -1,0 +1,119 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/auth";
+import { generateDocCode } from "@/lib/format";
+
+export async function GET() {
+  const permissions = await prisma.employeePermission.findMany({
+    include: { employee: { include: { department: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return NextResponse.json({ permissions });
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await getSession();
+    if (session?.role === "READ_ONLY") {
+      return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية الإضافة" }, { status: 403 });
+    }
+    const body = await req.json();
+    const { employeeId, permissionType, permissionDate, fromTime, toTime, reason } = body;
+    if (!employeeId || !permissionDate || !fromTime || !toTime) {
+      return NextResponse.json({ error: "يرجى استيفاء بيانات الإذن بالكامل" }, { status: 400 });
+    }
+
+    const settings = await prisma.companySettings.findUnique({ where: { id: "nmu-default" } });
+    const month = String(permissionDate).slice(0, 7);
+    const usedThisMonth = await prisma.employeePermission.count({
+      where: { employeeId, month, status: { in: ["APPROVED", "WAITING_SECOND_APPROVAL"] } },
+    });
+    const maxPerMonth = settings?.maxPermissionsPerMonth ?? 2;
+    const balanceBefore = Math.max(0, maxPerMonth - usedThisMonth);
+
+    const toMins = (t: string) => {
+      const [h, m] = t.split(":").map(Number);
+      return (h || 0) * 60 + (m || 0);
+    };
+    const durationMinutes = Math.max(15, toMins(toTime) - toMins(fromTime));
+
+    const emp = await prisma.employee.findUnique({ where: { id: employeeId } });
+
+    const permission = await prisma.employeePermission.create({
+      data: {
+        code: generateDocCode("PRM"),
+        employeeId,
+        permissionType: permissionType || "MORNING",
+        permissionDate,
+        fromTime,
+        toTime,
+        durationMinutes,
+        month,
+        balanceBefore,
+        status: "DRAFT",
+        firstApprover: emp?.leaveApprover || "مدير الموارد البشرية",
+        secondApprover: settings?.permissionSecondApprover || "أمين عام الجامعة",
+        reason: reason || null,
+      },
+      include: { employee: { include: { department: true } } },
+    });
+
+    return NextResponse.json({ permission }, { status: 201 });
+  } catch (err) {
+    console.error("Permission POST error:", err);
+    return NextResponse.json({ error: "تعذر إنشاء إذن الحضور والانصراف" }, { status: 400 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const session = await getSession();
+    if (session?.role === "READ_ONLY") {
+      return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية الاعتماد" }, { status: 403 });
+    }
+    const body = await req.json();
+    const { id, action } = body; // action: SUBMIT_FIRST | APPROVE_SECOND | REJECT
+
+    const perm = await prisma.employeePermission.findUnique({ where: { id } });
+    if (!perm) return NextResponse.json({ error: "الإذن غير موجود" }, { status: 404 });
+
+    let nextStatus = perm.status;
+    if (action === "SUBMIT_FIRST") nextStatus = "WAITING_SECOND_APPROVAL";
+    else if (action === "APPROVE_SECOND") nextStatus = "APPROVED";
+    else if (action === "REJECT") nextStatus = "REJECTED";
+
+    const updated = await prisma.employeePermission.update({
+      where: { id },
+      data: { status: nextStatus },
+      include: { employee: { include: { department: true } } },
+    });
+
+    // When fully APPROVED, automatically mark Attendance record just like NMU `employee_permission` app!
+    if (nextStatus === "APPROVED") {
+      await prisma.attendance.upsert({
+        where: { employeeId_date: { employeeId: perm.employeeId, date: perm.permissionDate } },
+        update: {
+          hasPermission: true,
+          permissionCode: perm.code,
+          lateMinutes: perm.permissionType === "MORNING" ? 0 : undefined,
+          earlyExitMinutes: perm.permissionType === "EVENING" ? 0 : undefined,
+        },
+        create: {
+          employeeId: perm.employeeId,
+          date: perm.permissionDate,
+          status: "PRESENT",
+          checkInTime: perm.permissionType === "MORNING" ? perm.toTime : "09:00",
+          checkOutTime: perm.permissionType === "EVENING" ? perm.fromTime : "16:00",
+          workingHours: 5.5,
+          hasPermission: true,
+          permissionCode: perm.code,
+        },
+      });
+    }
+
+    return NextResponse.json({ permission: updated });
+  } catch (err) {
+    console.error("Permission PATCH error:", err);
+    return NextResponse.json({ error: "تعذر تحديث حالة الإذن" }, { status: 400 });
+  }
+}
