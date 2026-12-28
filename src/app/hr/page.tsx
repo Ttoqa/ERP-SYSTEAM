@@ -37,6 +37,7 @@ import {
 } from "@/components/UiPrimitives";
 import { formatEGP, EMPLOYMENT_TYPE_LABELS, ATTENDANCE_STATUS_LABELS, PERMISSION_STATUS_LABELS } from "@/lib/format";
 import { ShiftAttendanceWorkspace } from "@/components/hr/ShiftAttendanceWorkspace";
+import { WorkspaceDirectorySection } from "@/components/WorkspaceDirectorySection";
 
 type HrWorkspaceId =
   | "hr"
@@ -1301,6 +1302,47 @@ function HrWorkspacesInner() {
                 </table>
               </div>
             </div>
+          )}
+
+          {/* Exact Intlaq ERP `اختصاراتك` & `Reports & Masters` section on all HR & Payroll workspaces */}
+          {ws !== "shift-attendance" && (
+            <WorkspaceDirectorySection
+              workspaceId={ws}
+              onNotify={(m, t) => notify(m, t || "success")}
+              onAction={(item) => {
+                if (ws === "hr" && item.linkTo === "Employee") { setEmpModal(true); return true; }
+                if (ws === "leaves" && item.linkTo === "Leave Application") {
+                  setLeaveForm((f) => ({ ...f, employeeId: data.employees[0]?.id || "", leaveTypeId: data.leaveTypes[0]?.id || "" }));
+                  setLeaveModal(true);
+                  return true;
+                }
+                if (ws === "employee-permission" && item.linkTo === "Employee Permission") {
+                  setPermForm((f) => ({ ...f, employeeId: data.employees[0]?.id || "" }));
+                  setPermModal(true);
+                  return true;
+                }
+                if (ws === "penalty-partially-paid") {
+                  if (item.linkTo === "Manual Attendance Entry") { setManualForm((f) => ({ ...f, employeeId: data.employees[0]?.id || "" })); setManualModal(true); return true; }
+                  if (item.linkTo === "Employee Penalty") { setPenaltyForm((f) => ({ ...f, employeeId: data.employees[0]?.id || "", penaltyTypeId: data.penaltyTypes[0]?.id || "" })); setPenaltyModal(true); return true; }
+                }
+                if (ws === "attendance-reports") {
+                  const repMap: Record<string, string> = {
+                    "Daily Attendance Report": "daily",
+                    "Late Arrival Report": "late",
+                    "Early Departure Report": "early_departure",
+                    "Absence Report": "absence",
+                    "No Checkout Report": "no_checkout",
+                    "Daily Summary Report": "daily_summary",
+                  };
+                  if (repMap[item.linkTo]) {
+                    setRepType(repMap[item.linkTo]);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    return true;
+                  }
+                }
+                return false;
+              }}
+            />
           )}
         </div>
       )}

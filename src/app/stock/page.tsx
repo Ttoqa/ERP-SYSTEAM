@@ -43,6 +43,7 @@ import {
   STOCK_ENTRY_TYPE_LABELS,
   PROCUREMENT_METHOD_LABELS,
 } from "@/lib/format";
+import { WorkspaceDirectorySection } from "@/components/WorkspaceDirectorySection";
 
 type StockWsId = "buying" | "stock" | "assets";
 type StockSubTab = "overview" | "warehouses" | "entries" | "item-card" | "custody";
@@ -781,6 +782,32 @@ function StockWorkspacesInner() {
               </div>
             </>
           )}
+
+          <WorkspaceDirectorySection
+            workspaceId={ws}
+            onNotify={(m, t) => notify(m, t || "success")}
+            onAction={(item) => {
+              if (ws === "buying" && item.linkTo === "Purchase Order") {
+                setPoModal(true);
+                return true;
+              }
+              if (ws === "assets" && item.linkTo === "Asset") {
+                setAssetModal(true);
+                return true;
+              }
+              if (ws === "stock") {
+                if (item.label === "إذن الصرف") { setEntryForm((f) => ({ ...f, entryType: "MATERIAL_ISSUE" })); setEntryModal(true); return true; }
+                if (item.label === "إذن إضافة") { setEntryForm((f) => ({ ...f, entryType: "MATERIAL_RECEIPT" })); setEntryModal(true); return true; }
+                if (item.label === "نقل أصناف") { setEntryForm((f) => ({ ...f, entryType: "MATERIAL_TRANSFER" })); setEntryModal(true); return true; }
+                if (item.linkTo === "Stock Entry") { setSubTab("entries"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Item" || item.linkTo === "Warehouse") { setSubTab("warehouses"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Item Card") { setSubTab("item-card"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Employee Custody Balance" || item.linkTo === "Custody Transfer") { setSubTab("custody"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Stock Balance") { setSubTab("overview"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+              }
+              return false;
+            }}
+          />
         </div>
       )}
 

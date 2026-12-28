@@ -19,6 +19,7 @@ import { PageBanner } from "@/components/PageBanner";
 import { KpiCard, SectionHeader, StatusBadge, FieldLabel, Modal, Toast } from "@/components/UiPrimitives";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
 import { NMU_WORKSPACES } from "@/lib/workspaces";
+import { WorkspaceDirectorySection } from "@/components/WorkspaceDirectorySection";
 
 type AdminSlug = "quality" | "support" | "users" | "tools" | "build";
 
@@ -358,6 +359,18 @@ export default function AdminWorkspacePage() {
             </div>
           </div>
         )}
+
+        <WorkspaceDirectorySection
+          workspaceId={slug}
+          onNotify={(m, t) => notify(m, t || "success")}
+          onAction={(item) => {
+            if (slug === "users" && item.linkTo === "User") {
+              setUserModal(true);
+              return true;
+            }
+            return false;
+          }}
+        />
       </div>
 
       <Modal open={userModal} onClose={() => setUserModal(false)} title="إضافة مستخدم جديد للنظام">

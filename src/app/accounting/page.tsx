@@ -40,6 +40,7 @@ import {
   Toast,
 } from "@/components/UiPrimitives";
 import { formatEGP, ACCOUNT_ROOT_LABELS, ETA_STATUS_LABELS } from "@/lib/format";
+import { WorkspaceDirectorySection } from "@/components/WorkspaceDirectorySection";
 
 type AccWsId = "accounting" | "payables" | "receivables" | "financial-reports" | "eg-compliance";
 
@@ -673,6 +674,33 @@ function AccountingWorkspacesInner() {
               </div>
             </div>
           )}
+
+          <WorkspaceDirectorySection
+            workspaceId={ws}
+            onNotify={(m, t) => notify(m, t || "success")}
+            onAction={(item) => {
+              if (ws === "accounting") {
+                if (item.linkTo === "Account") { setAccSubTab("coa"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Journal Entry" || item.linkTo === "Payment Entry") { setAccSubTab("vouchers"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Budget") { setAccSubTab("budgets"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+              }
+              if (ws === "payables" && item.linkTo === "Purchase Invoice") {
+                setPinvModal(true);
+                return true;
+              }
+              if (ws === "receivables" && item.linkTo === "Sales Invoice") {
+                setSinvModal(true);
+                return true;
+              }
+              if (ws === "financial-reports") {
+                if (item.linkTo === "Trial Balance") { setStatementView("TB"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Profit and Loss Statement") { setStatementView("PL"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "Balance Sheet") { setStatementView("BS"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+                if (item.linkTo === "General Ledger" || item.linkTo.includes("دفتر استاذ عام")) { setStatementView("GL"); window.scrollTo({ top: 0, behavior: "smooth" }); return true; }
+              }
+              return false;
+            }}
+          />
         </div>
       )}
 

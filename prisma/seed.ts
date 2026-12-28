@@ -13,6 +13,7 @@ async function main() {
   console.log("Cleaning all dummy transactional & fictional records...");
 
   // Delete all transactional & dummy business records in safe FK order
+  await prisma.workspaceRecord.deleteMany();
   await prisma.migrationLog.deleteMany();
   await prisma.budget.deleteMany();
   await prisma.paymentEntry.deleteMany();

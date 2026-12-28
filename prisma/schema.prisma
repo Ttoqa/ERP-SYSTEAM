@@ -929,3 +929,25 @@ model MigrationLog {
   summary      String?
   createdAt    DateTime @default(now())
 }
+
+// ============================================================================
+// 5. UNIVERSAL WORKSPACE RECORDS (Extended Reports & Masters DocTypes)
+// ============================================================================
+
+model WorkspaceRecord {
+  id          String   @id @default(cuid())
+  workspaceId String
+  docType     String
+  code        String
+  title       String
+  status      String   @default("نشط")
+  partyName   String?
+  refDate     String?
+  amount      Float    @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId, docType])
+  @@index([docType])
+}
