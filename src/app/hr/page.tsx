@@ -189,27 +189,32 @@ function buildEmployeeFormValues(emp: any): Record<string, any> {
   }
   const fallbackNames = String(emp?.fullName || "").trim().split(/\s+/).filter(Boolean);
   return {
-    naming_series: "HR-EMP-",
-    first_name: extra.first_name ?? fallbackNames[0] ?? "",
-    middle_name: extra.middle_name ?? (fallbackNames.length > 2 ? fallbackNames.slice(1, -1).join(" ") : ""),
-    last_name: extra.last_name ?? (fallbackNames.length > 1 ? fallbackNames[fallbackNames.length - 1] : ""),
+    ...extra,
+    naming_series: extra.naming_series || "HR-EMP-",
+    company: extra.company || "جامعة المنصورة الجديدة",
+    first_name: extra.first_name || fallbackNames[0] || "",
+    middle_name:
+      extra.middle_name || (fallbackNames.length > 2 ? fallbackNames.slice(1, -1).join(" ") : ""),
+    last_name:
+      extra.last_name || (fallbackNames.length > 1 ? fallbackNames[fallbackNames.length - 1] : ""),
     employee_name: emp?.fullName || extra.employee_name || "",
     custom_national_id: extra.custom_national_id || emp?.nationalId || "",
     gender: extra.gender || emp?.gender || "",
     date_of_birth: extra.date_of_birth || emp?.dateOfBirth || "",
     date_of_joining: extra.date_of_joining || emp?.joiningDate || "",
     status: DB_STATUS_TO_FORM[emp?.status] || extra.status || "Active",
-    employment_type: extra.employment_type || DB_EMP_TYPE_TO_FORM[emp?.employmentType] || "",
+    employment_type: DB_EMP_TYPE_TO_FORM[emp?.employmentType] || extra.employment_type || "",
     designation: extra.designation || emp?.designation || "",
-    department: extra.department || emp?.departmentId || "",
-    grade: extra.grade || emp?.gradeId || "",
-    default_shift: extra.default_shift || emp?.shiftId || "",
-    payroll_cost_center: extra.payroll_cost_center || emp?.costCenterId || "",
+    department: emp?.departmentId || extra.department || "",
+    grade: emp?.gradeId || extra.grade || "",
+    default_shift: emp?.shiftId || extra.default_shift || "",
+    payroll_cost_center: emp?.costCenterId || extra.payroll_cost_center || "",
     company_email: extra.company_email || emp?.email || "",
     cell_number: extra.cell_number || emp?.phone || "",
     custom_experience_years: extra.custom_experience_years ?? emp?.experienceYears ?? 0,
     custom_job_grade_date: extra.custom_job_grade_date || emp?.jobGradeDate || "",
-    custom_required_working_days: extra.custom_required_working_days ?? emp?.requiredWorkingDays ?? 22,
+    custom_required_working_days:
+      extra.custom_required_working_days ?? emp?.requiredWorkingDays ?? 22,
     custom_salary_percent: extra.custom_salary_percent ?? emp?.salaryPercent ?? 100,
     ctc: extra.ctc ?? emp?.baseSalary ?? "",
     bank_name: extra.bank_name || emp?.bankName || "",
@@ -217,32 +222,13 @@ function buildEmployeeFormValues(emp: any): Record<string, any> {
     custom_bank_code: extra.custom_bank_code || emp?.bankCode || "",
     custom_swift_code: extra.custom_swift_code || emp?.swiftCode || "",
     custom_social_insurance_number:
-      extra.custom_social_insurance_number || extra.custom_social_insurance_no || emp?.socialInsuranceNo || "",
+      emp?.socialInsuranceNo ||
+      extra.custom_social_insurance_number ||
+      extra.custom_social_insurance_no ||
+      "",
     custom_insurance_date: extra.custom_insurance_date || emp?.insuranceDate || "",
     health_insurance_no: extra.health_insurance_no || emp?.healthInsuranceNo || "",
     leave_approver: extra.leave_approver || emp?.leaveApprover || "",
-    ...extra,
-    // Keep canonical DB-synced fields authoritative even if older extraFieldsJson has empty strings
-    naming_series: extra.naming_series || "HR-EMP-",
-    company: extra.company || "جامعة المنصورة الجديدة",
-    ...(extra.first_name ? {} : { first_name: fallbackNames[0] || "" }),
-    ...(extra.middle_name ? {} : { middle_name: fallbackNames.length > 2 ? fallbackNames.slice(1, -1).join(" ") : "" }),
-    ...(extra.last_name ? {} : { last_name: fallbackNames.length > 1 ? fallbackNames[fallbackNames.length - 1] : "" }),
-    ...(extra.custom_national_id ? {} : { custom_national_id: emp?.nationalId || "" }),
-    ...(extra.gender ? {} : { gender: emp?.gender || "" }),
-    ...(extra.date_of_birth ? {} : { date_of_birth: emp?.dateOfBirth || "" }),
-    ...(extra.date_of_joining ? {} : { date_of_joining: emp?.joiningDate || "" }),
-    ...(extra.designation ? {} : { designation: emp?.designation || "" }),
-    ...(emp?.departmentId ? { department: emp.departmentId } : extra.department ? {} : { department: "" }),
-    ...(emp?.gradeId ? { grade: emp.gradeId } : extra.grade ? {} : { grade: "" }),
-    ...(emp?.shiftId ? { default_shift: emp.shiftId } : extra.default_shift ? {} : { default_shift: "" }),
-    ...(emp?.costCenterId ? { payroll_cost_center: emp.costCenterId } : extra.payroll_cost_center ? {} : { payroll_cost_center: "" }),
-    ...(extra.company_email ? {} : { company_email: emp?.email || "" }),
-    ...(extra.cell_number ? {} : { cell_number: emp?.phone || "" }),
-    ...(emp?.fullName ? { employee_name: emp.fullName } : {}),
-    status: DB_STATUS_TO_FORM[emp?.status] || extra.status || "Active",
-    employment_type: DB_EMP_TYPE_TO_FORM[emp?.employmentType] || extra.employment_type || "",
-    ...(emp?.socialInsuranceNo ? { custom_social_insurance_number: emp.socialInsuranceNo } : {}),
   };
 }
 
