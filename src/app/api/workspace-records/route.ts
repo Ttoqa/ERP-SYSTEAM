@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 interface RowItem {
   id: string;
@@ -771,10 +772,83 @@ export async function POST(req: Request) {
       },
     });
 
+    await logAudit({
+      docType,
+      docId: record.id,
+      docCode: record.code,
+      action: "CREATED",
+      session,
+      details: `تم إنشاء سجل جديد في «${docType}»: ${record.title}`,
+    });
+
     return NextResponse.json({ record }, { status: 201 });
   } catch (err) {
     console.error("Workspace records POST error:", err);
     return NextResponse.json({ error: "تعذر حفظ السجل" }, { status: 400 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const session = await getSession();
+    if (session?.role === "READ_ONLY") {
+      return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية التعديل" }, { status: 403 });
+    }
+    const body = await req.json();
+    const id = String(body.id || "").trim();
+    if (!id) return NextResponse.json({ error: "معرّف السجل مطلوب" }, { status: 400 });
+
+    const existing = await prisma.workspaceRecord.findUnique({ where: { id } });
+    if (!existing) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
+
+    const dataObj: Record<string, unknown> =
+      body.data && typeof body.data === "object" ? body.data : {};
+
+    const pickStr = (...keys: string[]) => {
+      for (const k of keys) {
+        const v = dataObj[k];
+        if (v !== undefined && v !== null && String(v).trim() !== "") return String(v).trim();
+      }
+      return "";
+    };
+
+    const updatedTitle =
+      String(body.title || "").trim() ||
+      pickStr("title", "subject", "employee_name", "first_name", "item_name", "supplier_name", "customer_name", "name") ||
+      existing.title;
+    const updatedStatus = String(body.status || "").trim() || pickStr("status") || existing.status;
+    const updatedParty = String(body.partyName || "").trim() || pickStr("employee", "supplier", "customer", "party_name", "department") || existing.partyName;
+    const updatedDate = String(body.refDate || "").trim() || pickStr("posting_date", "transaction_date", "from_date", "date") || existing.refDate;
+    const updatedAmount = Number(
+      body.amount ?? dataObj.grand_total ?? dataObj.total_amount ?? dataObj.total ?? dataObj.amount ?? existing.amount
+    );
+
+    const record = await prisma.workspaceRecord.update({
+      where: { id },
+      data: {
+        title: updatedTitle,
+        status: updatedStatus,
+        partyName: updatedParty,
+        refDate: updatedDate,
+        amount: Number.isNaN(updatedAmount) ? existing.amount : updatedAmount,
+        notes: pickStr("remarks", "description", "notes") || existing.notes,
+        dataJson: Object.keys(dataObj).length > 0 ? JSON.stringify(dataObj) : existing.dataJson,
+      },
+    });
+
+    await logAudit({
+      docType: existing.docType,
+      docId: existing.id,
+      docCode: existing.code,
+      action: "UPDATED",
+      session,
+      details: `تم تعديل السجل ${existing.code} (${updatedTitle})`,
+    });
+
+    return NextResponse.json({ record });
+  } catch (err) {
+    console.error("Workspace records PATCH error:", err);
+    return NextResponse.json({ error: "تعذر تحديث السجل" }, { status: 400 });
   }
 }
 

@@ -6,6 +6,8 @@ import {
   verifyPassword,
   type UserRole,
 } from "@/lib/auth";
+import { checkLoginRateLimit, clearFailedLogin, recordFailedLogin } from "@/lib/rbac";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(req: Request) {
   try {
@@ -20,8 +22,18 @@ export async function POST(req: Request) {
       );
     }
 
+    const rateKey = `login:${email}`;
+    const rate = checkLoginRateLimit(rateKey);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: `تم تجاوز الحد المسموح لمحاولات الدخول — حاول بعد ${rate.retryAfterSec} ثانية` },
+        { status: 429 }
+      );
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !user.isActive) {
+      recordFailedLogin(rateKey);
       return NextResponse.json(
         { error: "بيانات الدخول غير صحيحة أو الحساب موقوف" },
         { status: 401 }
@@ -30,11 +42,14 @@ export async function POST(req: Request) {
 
     const valid = await verifyPassword(password, user.passwordHash);
     if (!valid) {
+      recordFailedLogin(rateKey);
       return NextResponse.json(
         { error: "كلمة المرور غير صحيحة" },
         { status: 401 }
       );
     }
+
+    clearFailedLogin(rateKey);
 
     const token = signSessionToken({
       userId: user.id,
@@ -43,18 +58,36 @@ export async function POST(req: Request) {
       role: user.role as UserRole,
     });
 
+    await logAudit({
+      docType: "User",
+      docId: user.id,
+      docCode: user.email,
+      action: "LOGIN",
+      session: {
+        userId: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role as UserRole,
+        exp: Date.now() + 3600_000,
+      },
+      details: `تسجيل دخول ناجح بحساب ${user.email}`,
+    });
+
     const res = NextResponse.json({
       user: {
         userId: user.id,
         email: user.email,
         fullName: user.fullName,
         role: user.role,
+        allowedDepartmentIds: user.allowedDepartmentIds,
+        allowedWarehouseIds: user.allowedWarehouseIds,
       },
     });
 
     res.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
+      secure: process.env.NODE_ENV === "production" && process.env.FORCE_HTTPS === "true",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
     });

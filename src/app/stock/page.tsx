@@ -241,6 +241,23 @@ function StockWorkspacesInner() {
     loadData();
   }
 
+  async function handleRunAutomation(payload: Record<string, unknown>) {
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/automation/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const out = await res.json();
+      if (!res.ok) return notify(out.error || "تعذر تنفيذ العملية الآلية", "danger");
+      notify(out.message || "تم التنفيذ الآلي بنجاح", "success");
+      loadData();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   function exportItemCardExcel() {
     if (!cardData) return;
     const rows = (cardData.rows || []).map((r: any) => ({
@@ -589,11 +606,12 @@ function StockWorkspacesInner() {
                 <th className="text-right py-2.5 px-4 font-bold">نوع أمر الشراء</th>
                 <th className="text-right py-2.5 px-4 font-bold">مركز التكلفة</th>
                 <th className="text-right py-2.5 px-4 font-bold">الإجمالي</th>
+                <th className="text-right py-2.5 px-4 font-bold">تحويل آلي (الدورة)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8ECF2]">
               {data.purchaseOrders.length === 0 ? (
-                <tr><td colSpan={5} className="py-7 text-center text-[#6B7787]">لا توجد أوامر شراء مسجلة حالياً.</td></tr>
+                <tr><td colSpan={6} className="py-7 text-center text-[#6B7787]">لا توجد أوامر شراء مسجلة حالياً.</td></tr>
               ) : (
                 data.purchaseOrders.map((po: any) => (
                   <tr key={po.id}>
@@ -602,6 +620,26 @@ function StockWorkspacesInner() {
                     <td className="py-2.5 px-4"><StatusBadge tone="crimson">{PROCUREMENT_METHOD_LABELS[po.procurementMethod] || po.procurementMethod}</StatusBadge></td>
                     <td className="py-2.5 px-4 text-[#6B7787]">{po.costCenter?.name || "—"}</td>
                     <td className="py-2.5 px-4 font-extrabold">{formatEGP(po.totalAmount)}</td>
+                    <td className="py-2.5 px-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleRunAutomation({ action: "PO_TO_RECEIPT", purchaseOrderId: po.id })}
+                          className="px-2 py-1 rounded bg-[#E0F7FA] text-[#008B9B] text-[11px] font-bold hover:bg-[#b2ebf2]"
+                        >
+                          إذن إضافة ↖
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleRunAutomation({ action: "PO_TO_INVOICE", purchaseOrderId: po.id })}
+                          className="px-2 py-1 rounded bg-[#DCFCE7] text-[#1F7A4D] text-[11px] font-bold hover:bg-[#bbf7d0]"
+                        >
+                          فاتورة (نموذج 41) ↖
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -619,9 +657,19 @@ function StockWorkspacesInner() {
             title="سجل الأصول الثابتة والإهلاك (Fixed Asset Register)"
             icon={Building2}
             actions={
-              <button type="button" onClick={() => setShowInlineCreate(showInlineCreate === "asset" ? null : "asset")} className="nmu-btn-primary py-1.5 text-[12px]">
-                <Plus className="w-4 h-4" /><span>{showInlineCreate === "asset" ? "إغلاق النموذج" : "تسجيل أصل ثابت جديد"}</span>
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleRunAutomation({ action: "RUN_MONTHLY_DEPRECIATION" })}
+                  className="nmu-btn-secondary py-1.5 text-[12px]"
+                >
+                  <span>تشغيل الإهلاك الشهري الآلي + GL</span>
+                </button>
+                <button type="button" onClick={() => setShowInlineCreate(showInlineCreate === "asset" ? null : "asset")} className="nmu-btn-primary py-1.5 text-[12px]">
+                  <Plus className="w-4 h-4" /><span>{showInlineCreate === "asset" ? "إغلاق النموذج" : "تسجيل أصل ثابت جديد"}</span>
+                </button>
+              </div>
             }
           />
           {showInlineCreate === "asset" && (

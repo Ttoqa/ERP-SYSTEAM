@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
 import { ErpSidebar } from "@/components/ErpSidebar";
+import { NotificationBell } from "@/components/NotificationBell";
 
 interface CurrentUser {
   userId: string;
@@ -114,6 +115,8 @@ export function NmuShell({
                 <span>فهرس الأقسام</span>
               </button>
             )}
+
+            <NotificationBell />
 
             {user ? (
               <div className="flex items-center gap-2">

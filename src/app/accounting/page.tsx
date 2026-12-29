@@ -161,6 +161,20 @@ function AccountingWorkspacesInner() {
     loadData();
   }
 
+  async function handlePayInvoiceAuto(purchaseInvoiceId: string) {
+    setSubmitting(true);
+    const res = await fetch("/api/automation/convert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "INVOICE_TO_PAYMENT", purchaseInvoiceId }),
+    });
+    const out = await res.json();
+    setSubmitting(false);
+    if (!res.ok) return notify(out.error || "تعذر إصدار سند الصرف", "danger");
+    notify(out.message || "تم السداد وترحيل قيد الصرف بنجاح");
+    loadData();
+  }
+
   async function handleEtaStatus(id: string, etaStatus: string) {
     const res = await fetch("/api/accounting/transactions", {
       method: "POST",
@@ -527,7 +541,7 @@ function AccountingWorkspacesInner() {
                 <th className="text-right py-2.5 px-3 font-bold">القيمة</th>
                 <th className="text-right py-2.5 px-3 font-bold">نموذج 41</th>
                 <th className="text-right py-2.5 px-3 font-bold">الصافي</th>
-                <th className="text-right py-2.5 px-3 font-bold print:hidden">إشعار خصم</th>
+                <th className="text-right py-2.5 px-3 font-bold print:hidden">سداد / إشعار 41</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8ECF2]">
@@ -541,7 +555,23 @@ function AccountingWorkspacesInner() {
                     <td className="py-2.5 px-3">{formatEGP(pi.subtotal)}</td>
                     <td className="py-2.5 px-3 font-bold text-[#931A23]">{formatEGP(pi.withholdingTaxAmount)}</td>
                     <td className="py-2.5 px-3 font-extrabold">{formatEGP(pi.netPayable)}</td>
-                    <td className="py-2.5 px-3 print:hidden"><button type="button" onClick={() => setWhtNotice(pi)} className="nmu-btn-secondary py-1 px-2 text-[11px]">طباعة</button></td>
+                    <td className="py-2.5 px-3 print:hidden">
+                      <div className="flex flex-wrap gap-1.5">
+                        {pi.status !== "PAID" ? (
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handlePayInvoiceAuto(pi.id)}
+                            className="px-2 py-1 rounded bg-[#DCFCE7] text-[#1F7A4D] text-[11px] font-bold"
+                          >
+                            سداد آلي ↖
+                          </button>
+                        ) : (
+                          <StatusBadge tone="success">مدفوعة</StatusBadge>
+                        )}
+                        <button type="button" onClick={() => setWhtNotice(pi)} className="nmu-btn-secondary py-1 px-2 text-[11px]">نموذج 41</button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}

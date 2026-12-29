@@ -1,16 +1,29 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession, hashPassword } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   try {
-    const [settings, users, fiscalYears, counts] = await Promise.all([
+    const [settings, users, fiscalYears, departments, warehouses, recentAudits, counts] = await Promise.all([
       prisma.companySettings.findUnique({ where: { id: "nmu-default" } }),
       prisma.user.findMany({
-        select: { id: true, email: true, fullName: true, role: true, isActive: true, createdAt: true },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          allowedDepartmentIds: true,
+          allowedWarehouseIds: true,
+          isActive: true,
+          createdAt: true,
+        },
         orderBy: { createdAt: "asc" },
       }),
       prisma.fiscalYear.findMany({ orderBy: { name: "desc" } }),
+      prisma.department.findMany({ orderBy: { code: "asc" } }),
+      prisma.warehouse.findMany({ where: { isGroup: false }, orderBy: { code: "asc" } }),
+      prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 40 }),
       Promise.all([
         prisma.employee.count(),
         prisma.department.count(),
@@ -29,6 +42,9 @@ export async function GET() {
       settings,
       users,
       fiscalYears,
+      departments,
+      warehouses,
+      recentAudits,
       schemaStats: {
         employees: counts[0],
         departments: counts[1],
@@ -68,12 +84,69 @@ export async function POST(req: Request) {
           email,
           fullName,
           role: body.role || "EMPLOYEE",
+          allowedDepartmentIds: Array.isArray(body.allowedDepartmentIds)
+            ? body.allowedDepartmentIds.join(",")
+            : body.allowedDepartmentIds || null,
+          allowedWarehouseIds: Array.isArray(body.allowedWarehouseIds)
+            ? body.allowedWarehouseIds.join(",")
+            : body.allowedWarehouseIds || null,
           passwordHash,
           isActive: true,
         },
-        select: { id: true, email: true, fullName: true, role: true, isActive: true, createdAt: true },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          allowedDepartmentIds: true,
+          allowedWarehouseIds: true,
+          isActive: true,
+          createdAt: true,
+        },
+      });
+      await logAudit({
+        docType: "User",
+        docId: user.id,
+        docCode: user.email,
+        action: "CREATED",
+        session,
+        details: `إنشاء حساب مستخدم جديد (${user.role})`,
       });
       return NextResponse.json({ user }, { status: 201 });
+    }
+
+    if (body.action === "UPDATE_USER_RBAC") {
+      const user = await prisma.user.update({
+        where: { id: String(body.id) },
+        data: {
+          role: body.role ?? undefined,
+          allowedDepartmentIds: Array.isArray(body.allowedDepartmentIds)
+            ? body.allowedDepartmentIds.join(",") || null
+            : body.allowedDepartmentIds ?? undefined,
+          allowedWarehouseIds: Array.isArray(body.allowedWarehouseIds)
+            ? body.allowedWarehouseIds.join(",") || null
+            : body.allowedWarehouseIds ?? undefined,
+          isActive: body.isActive !== undefined ? Boolean(body.isActive) : undefined,
+        },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          role: true,
+          allowedDepartmentIds: true,
+          allowedWarehouseIds: true,
+          isActive: true,
+        },
+      });
+      await logAudit({
+        docType: "User",
+        docId: user.id,
+        docCode: user.email,
+        action: "UPDATED",
+        session,
+        details: `تحديث صلاحيات ونطاق الوصول للدور ${user.role}`,
+      });
+      return NextResponse.json({ user });
     }
 
     if (body.action === "TOGGLE_USER") {
@@ -81,6 +154,14 @@ export async function POST(req: Request) {
         where: { id: body.id },
         data: { isActive: Boolean(body.isActive) },
         select: { id: true, email: true, fullName: true, role: true, isActive: true },
+      });
+      await logAudit({
+        docType: "User",
+        docId: user.id,
+        docCode: user.email,
+        action: "UPDATED",
+        session,
+        details: user.isActive ? "تفعيل الحساب" : "إيقاف الحساب",
       });
       return NextResponse.json({ user });
     }
@@ -103,6 +184,14 @@ export async function POST(req: Request) {
           maxPenaltyAmountPerMonth:
             body.maxPenaltyAmountPerMonth !== undefined ? Number(body.maxPenaltyAmountPerMonth) : undefined,
         },
+      });
+      await logAudit({
+        docType: "CompanySettings",
+        docId: "nmu-default",
+        docCode: "NMU",
+        action: "UPDATED",
+        session,
+        details: "تحديث إعدادات الجامعة والضرائب والسياسات",
       });
       return NextResponse.json({ settings });
     }

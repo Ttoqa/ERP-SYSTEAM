@@ -8,3 +8,6 @@ prisma/dev.db-journal
 .env*.local
 *.log
 *.tsbuildinfo
+
+.uploads/
+backups/

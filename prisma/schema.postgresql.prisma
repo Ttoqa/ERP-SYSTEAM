@@ -1,0 +1,1075 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// 1. CORE, AUTH & ORGANIZATION
+// ============================================================================
+
+model User {
+  id                   String   @id @default(cuid())
+  email                String   @unique
+  passwordHash         String
+  fullName             String
+  role                 String   @default("EMPLOYEE") // SUPER_ADMIN, HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, EMPLOYEE, READ_ONLY
+  departmentId         String?
+  employeeId           String?
+  allowedDepartmentIds String? // Comma-separated Department IDs (empty = all)
+  allowedWarehouseIds  String? // Comma-separated Warehouse IDs (empty = all)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model CompanySettings {
+  id                         String  @id @default("nmu-default")
+  companyName                String  @default("جامعة المنصورة الجديدة")
+  companyNameEn              String  @default("New Mansoura University")
+  companyCode                String  @default("NMU")
+  country                    String  @default("Egypt")
+  currency                   String  @default("EGP")
+  phone                      String  @default("01070004148 - 01070004149")
+  email                      String  @default("info@nmu.edu.eg")
+  workingHours               String  @default("السبت - الخميس: 9:00 ص - 4:00 م")
+  location                   String  @default("مدينة المنصورة الجديدة")
+  // ETA Egyptian Tax Authority Issuer settings
+  etaIssuerType              String  @default("B")
+  etaTaxId                   String  @default("689-421-305")
+  etaIssuerName              String  @default("جامعة المنصورة الجديدة")
+  etaDefaultBranch           String  @default("0")
+  etaActivityCode            String  @default("8530")
+  // Permission Settings (employee_permission app)
+  permissionBasedOn          String  @default("COUNT") // COUNT | MINUTES
+  maxPermissionsPerMonth     Int     @default(2)
+  maxPermissionMinutes       Int     @default(240)
+  allowFuturePermission      Boolean @default(true)
+  maxFuturePermissionDays    Int     @default(7)
+  permissionSecondApprover   String  @default("مدير عام الموارد البشرية")
+  // Penalty Settings (custom_payroll_attendance app)
+  maxPenaltyDaysPerMonth     Float   @default(5)
+  maxPenaltyAmountPerMonth   Float   @default(5000)
+  showPenaltiesInStatement   Boolean @default(true)
+  // Default HR statement signatures
+  defaultStatementSignatures String  @default("مدير شؤون العاملين|أمين عام الجامعة|نائب رئيس الجامعة للشؤون الإدارية")
+}
+
+model Department {
+  id                  String       @id @default(cuid())
+  code                String       @unique
+  name                String
+  parentId            String?
+  parent              Department?  @relation("DepartmentTree", fields: [parentId], references: [id])
+  children            Department[] @relation("DepartmentTree")
+  payrollCostCenterId String?
+  leaveApprover       String?
+  shiftApprover       String?
+  expenseApprover     String?
+  employees           Employee[]
+  materialRequests    MaterialRequest[]
+  stockEntries        StockEntry[]
+  assets              Asset[]
+}
+
+model CostCenter {
+  id               String            @id @default(cuid())
+  code             String            @unique
+  name             String
+  parentId         String?
+  parent           CostCenter?       @relation("CostCenterTree", fields: [parentId], references: [id])
+  children         CostCenter[]      @relation("CostCenterTree")
+  isGroup          Boolean           @default(false)
+  category         String            @default("ADMIN") // ADMIN, FACULTY, FACILITY
+  employees        Employee[]
+  purchaseOrders   PurchaseOrder[]
+  stockEntries     StockEntry[]
+  assets           Asset[]
+  journalLines     JournalEntryLine[]
+  glEntries        GLEntry[]
+  purchaseInvoices PurchaseInvoice[]
+  salesInvoices    SalesInvoice[]
+  paymentEntries   PaymentEntry[]
+  budgets          Budget[]
+}
+
+model FiscalYear {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  startDate String
+  endDate   String
+  isCurrent Boolean @default(false)
+}
+
+// ============================================================================
+// 2. HR, SHIFT & ATTENDANCE, PERMISSIONS, LEAVES, PENALTIES & PAYROLL
+// ============================================================================
+
+model EmployeeGrade {
+  id                String     @id @default(cuid())
+  name              String     @unique
+  baseSalary        Float      @default(8000)
+  housingAllowance  Float      @default(1500)
+  transferAllowance Float      @default(800)
+  employees         Employee[]
+}
+
+model ShiftType {
+  id                       String            @id @default(cuid())
+  name                     String            @unique
+  startTime                String // HH:mm
+  endTime                  String // HH:mm
+  color                    String            @default("#931A23")
+  holidayList              String            @default("عطلات مصر الرسمية 2026-2027")
+  enableAutoAttendance     Boolean           @default(true)
+  determineCheckinMode     String            @default("ALTERNATING") // ALTERNATING | LOG_TYPE
+  workingHoursCalcBase     String            @default("FIRST_LAST") // FIRST_LAST | EVERY_VALID
+  beginCheckinBeforeMins   Int               @default(60)
+  allowCheckoutAfterMins   Int               @default(60)
+  halfDayThresholdHours    Float             @default(4)
+  absentThresholdHours     Float             @default(2)
+  lateGraceMinutes         Int               @default(15)
+  earlyExitGraceMinutes    Int               @default(10)
+  is24Hour                 Boolean           @default(false)
+  lastSyncOfCheckin        String?
+  employees                Employee[]
+  attendances              Attendance[]
+  shiftAssignments         ShiftAssignment[]
+  shiftSchedules           ShiftSchedule[]
+  shiftRequests            ShiftRequest[]
+}
+
+model Employee {
+  id                    String                  @id @default(cuid())
+  employeeCode          String                  @unique
+  fullName              String
+  englishName           String?
+  nationalId            String                  @unique
+  email                 String?
+  phone                 String?
+  gender                String                  @default("ذكر")
+  dateOfBirth           String?
+  joiningDate           String
+  status                String                  @default("ACTIVE") // ACTIVE, INACTIVE, SUSPENDED, LEFT
+  employmentType        String                  @default("FULL_TIME") // FULL_TIME, PART_TIME, SECONDED, CONTRACT
+  departmentId          String?
+  department            Department?             @relation(fields: [departmentId], references: [id])
+  designation           String
+  gradeId               String?
+  grade                 EmployeeGrade?          @relation(fields: [gradeId], references: [id])
+  shiftId               String?
+  shift                 ShiftType?              @relation(fields: [shiftId], references: [id])
+  costCenterId          String?
+  costCenter            CostCenter?             @relation(fields: [costCenterId], references: [id])
+  // NMU Custom HR Fields
+  experienceYears       Int                     @default(0)
+  jobGradeDate          String?
+  requiredWorkingDays   Int                     @default(22)
+  salaryPercent         Float                   @default(100)
+  baseSalary            Float                   @default(9000)
+  housingAllowance      Float                   @default(1500)
+  transferAllowance     Float                   @default(800)
+  jobAllowance          Float                   @default(500)
+  representationAllow   Float                   @default(0)
+  bankName              String?
+  bankAccount           String?
+  bankCode              String?
+  swiftCode             String?
+  socialInsuranceNo     String?
+  insuranceDate         String?
+  healthInsuranceNo     String?
+  leaveApprover         String?
+  extraFieldsJson       String?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  checkins              EmployeeCheckin[]
+  attendances           Attendance[]
+  manualAttendances     ManualAttendanceEntry[]
+  leaveAllocations      LeaveAllocation[]
+  leaveApplications     LeaveApplication[]
+  permissions           EmployeePermission[]
+  penalties             EmployeePenalty[]
+  salarySlips           SalarySlip[]
+  targetStockEntries    StockEntry[]            @relation("TargetCustodyEmployee")
+  sourceStockEntries    StockEntry[]            @relation("SourceCustodyEmployee")
+  stockLedgerEntries    StockLedgerEntry[]
+  custodyFromTransfers  CustodyTransfer[]       @relation("CustodyFromEmployee")
+  custodyToTransfers    CustodyTransfer[]       @relation("CustodyToEmployee")
+  assignedAssets        Asset[]
+  shiftAssignments      ShiftAssignment[]
+  shiftScheduleAssigns  ShiftScheduleAssignment[]
+  shiftRequests         ShiftRequest[]
+  attendanceRequests    AttendanceRequest[]
+  timesheets            Timesheet[]
+}
+
+model ShiftAssignment {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  employeeId    String
+  employee      Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftId       String
+  shift         ShiftType @relation(fields: [shiftId], references: [id])
+  shiftLocation String?
+  startDate     String
+  endDate       String?
+  status        String    @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt     DateTime  @default(now())
+}
+
+model ShiftSchedule {
+  id           String                    @id @default(cuid())
+  name         String                    @unique
+  shiftId      String
+  shift        ShiftType                 @relation(fields: [shiftId], references: [id])
+  frequency    String                    @default("EVERY_WEEK") // EVERY_WEEK, EVERY_2_WEEKS, EVERY_MONTH
+  repeatOnDays String                    @default("السبت,الأحد,الإثنين,الثلاثاء,الأربعاء,الخميس")
+  createdAt    DateTime                  @default(now())
+  assignments  ShiftScheduleAssignment[]
+}
+
+model ShiftScheduleAssignment {
+  id                String        @id @default(cuid())
+  code              String        @unique
+  employeeId        String
+  employee          Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftScheduleId   String
+  shiftSchedule     ShiftSchedule @relation(fields: [shiftScheduleId], references: [id])
+  enabled           Boolean       @default(true)
+  createShiftsAfter String?
+  createdAt         DateTime      @default(now())
+}
+
+model ShiftRequest {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  shiftId      String
+  shift        ShiftType @relation(fields: [shiftId], references: [id])
+  fromDate     String
+  toDate       String
+  approverName String?
+  status       String    @default("DRAFT") // DRAFT, APPROVED, REJECTED
+  reason       String?
+  createdAt    DateTime  @default(now())
+}
+
+model AttendanceRequest {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  employeeId   String
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  fromDate     String
+  toDate       String
+  halfDay      Boolean  @default(false)
+  halfDayDate  String?
+  reason       String   @default("ON_DUTY") // WORK_FROM_HOME, ON_DUTY
+  explanation  String?
+  isPaid       Boolean  @default(true) // NMU custom_paid field!
+  status       String   @default("OPEN") // OPEN, APPROVED, REJECTED
+  createdAt    DateTime @default(now())
+}
+
+model Timesheet {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  project       String   @default("أعمال إدارية وأكاديمية")
+  activityType  String   @default("تنفيذ مهام")
+  date          String
+  fromTime      String   @default("09:00")
+  toTime        String   @default("16:00")
+  hours         Float    @default(7)
+  hourlyRate    Float    @default(150)
+  billingAmount Float    @default(1050)
+  costingAmount Float    @default(700)
+  status        String   @default("SUBMITTED") // DRAFT, SUBMITTED, BILLED
+  remarks       String?
+  createdAt     DateTime @default(now())
+}
+
+model Holiday {
+  id          String @id @default(cuid())
+  date        String @unique
+  description String
+  fiscalYear  String @default("2026-2027")
+}
+
+model EmployeeCheckin {
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  logType    String // IN, OUT
+  timestamp  String // YYYY-MM-DD HH:mm:ss
+  deviceId   String?
+  shiftName  String?
+  createdAt  DateTime @default(now())
+}
+
+model Attendance {
+  id               String     @id @default(cuid())
+  employeeId       String
+  employee         Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date             String // YYYY-MM-DD
+  shiftId          String?
+  shift            ShiftType? @relation(fields: [shiftId], references: [id])
+  status           String     @default("PRESENT") // PRESENT, ABSENT, ON_LEAVE, HALF_DAY, WORK_FROM_HOME
+  checkInTime      String? // HH:mm
+  checkOutTime     String? // HH:mm
+  lateMinutes      Int        @default(0)
+  earlyExitMinutes Int        @default(0)
+  workingHours     Float      @default(0)
+  hasPermission    Boolean    @default(false)
+  permissionCode   String?
+  isManual         Boolean    @default(false)
+  remarks          String?
+  createdAt        DateTime   @default(now())
+
+  @@unique([employeeId, date])
+}
+
+model ManualAttendanceEntry {
+  id                  String   @id @default(cuid())
+  code                String   @unique
+  employeeId          String
+  employee            Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  month               String // YYYY-MM
+  startDate           String
+  endDate             String
+  requiredWorkingDays Int      @default(8)
+  actualAttendedDays  Int      @default(8)
+  remarks             String?
+  createdAt           DateTime @default(now())
+}
+
+model LeaveType {
+  id                String             @id @default(cuid())
+  name              String             @unique
+  maxDaysPerYear    Int                @default(21)
+  isPaid            Boolean            @default(true)
+  allowBackdated    Boolean            @default(false) // leave_type_setting app
+  leaveAllocations  LeaveAllocation[]
+  leaveApplications LeaveApplication[]
+}
+
+model LeaveAllocation {
+  id          String    @id @default(cuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId String
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+  fiscalYear  String    @default("2026-2027")
+  totalDays   Float     @default(21)
+  usedDays    Float     @default(0)
+
+  @@unique([employeeId, leaveTypeId, fiscalYear])
+}
+
+model LeaveApplication {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  employeeId   String
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveTypeId  String
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+  fromDate     String
+  toDate       String
+  totalDays    Float
+  status       String    @default("OPEN") // OPEN, APPROVED, REJECTED, CANCELLED
+  reason       String?
+  approverName String?
+  createdAt    DateTime  @default(now())
+}
+
+model EmployeePermission {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  permissionType    String // MORNING, EVENING
+  permissionDate    String // YYYY-MM-DD
+  fromTime          String // HH:mm
+  toTime            String // HH:mm
+  durationMinutes   Int
+  month             String // YYYY-MM
+  balanceBefore     Int      @default(2)
+  status            String   @default("DRAFT") // DRAFT, WAITING_SECOND_APPROVAL, APPROVED, REJECTED
+  firstApprover     String?
+  secondApprover    String?
+  reason            String?
+  createdAt         DateTime @default(now())
+}
+
+model PenaltyType {
+  id                String            @id @default(cuid())
+  name              String            @unique
+  calculationMethod String // FIXED, SALARY_DAYS, PERCENT_GROSS
+  defaultValue      Float
+  salaryComponent   String            @default("خصم جزاءات")
+  isActive          Boolean           @default(true)
+  description       String?
+  penalties         EmployeePenalty[]
+}
+
+model EmployeePenalty {
+  id                  String      @id @default(cuid())
+  code                String      @unique
+  employeeId          String
+  employee            Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date                String
+  applicableMonth     String // YYYY-MM
+  penaltyTypeId       String
+  penaltyType         PenaltyType @relation(fields: [penaltyTypeId], references: [id])
+  calculationMethod   String
+  value               Float
+  calculatedAmount    Float
+  description         String?
+  isApplied           Boolean     @default(false)
+  appliedSalarySlipId String?
+  createdAt           DateTime    @default(now())
+}
+
+model SalaryPolicy {
+  id                   String  @id @default(cuid())
+  policyKind           String // ALLOWANCE, BONUS
+  name                 String  @unique
+  componentName        String
+  isTaxApplicable      Boolean @default(true)
+  joinsToBasic         Boolean @default(false)
+  calculationBase      String // GRADE_BASIC, ADJUSTED_GROSS, ADJUSTED_NET, FIXED
+  ratePercent          Float   @default(0)
+  fixedAmount          Float   @default(0)
+  filterEmploymentType String?
+  isActive             Boolean @default(true)
+  effectiveFrom        String
+}
+
+model SalarySlip {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  employeeId        String
+  employee          Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  month             String // YYYY-MM
+  slipType          String   @default("REGULAR") // REGULAR, BONUS, BOTH
+  status            String   @default("DRAFT") // DRAFT, SUBMITTED, CANCELLED
+  workingDays       Int      @default(22)
+  presentDays       Int      @default(22)
+  absentDays        Int      @default(0)
+  leaveDays         Int      @default(0)
+  paymentDays       Float    @default(22)
+  notionalBasic     Float    @default(0)
+  basePay           Float    @default(0)
+  housingAllowance  Float    @default(0)
+  transferAllowance Float    @default(0)
+  otherAllowances   Float    @default(0)
+  bonusAmount       Float    @default(0)
+  adjustedGrossPay  Float    @default(0)
+  insurableAmount   Float    @default(0) // المبلغ الخاضع للتأمين
+  employeeInsurance Float    @default(0) // 11%
+  employerInsurance Float    @default(0) // 18.75%
+  incomeTax         Float    @default(0) // ضريبة كسب العمل المصرية
+  absentDeduction   Float    @default(0)
+  penaltyDeduction  Float    @default(0)
+  totalEarnings     Float    @default(0)
+  totalDeductions   Float    @default(0)
+  netPay            Float    @default(0)
+  journalEntryCode  String?
+  createdAt         DateTime @default(now())
+
+  @@unique([employeeId, month, slipType])
+}
+
+// ============================================================================
+// 3. STOCK, WAREHOUSES, CUSTODY, BUYING (LAW 182) & ASSETS
+// ============================================================================
+
+model Warehouse {
+  id                    String                @id @default(cuid())
+  code                  String                @unique
+  name                  String
+  parentId              String?
+  parent                Warehouse?            @relation("WarehouseTree", fields: [parentId], references: [id])
+  children              Warehouse[]           @relation("WarehouseTree")
+  isGroup               Boolean               @default(false)
+  category              String                @default("IT_OFFICE") // IT_OFFICE, LABS_MEDICAL, FURNITURE_FACILITIES, CONTROL_SCRAP
+  isReturnsWarehouse    Boolean               @default(false)
+  isScrapWarehouse      Boolean               @default(false)
+  items                 Item[]
+  materialRequestItems  MaterialRequestItem[]
+  purchaseOrderItems    PurchaseOrderItem[]
+  sourceStockEntries    StockEntry[]          @relation("SourceWarehouse")
+  targetStockEntries    StockEntry[]          @relation("TargetWarehouse")
+  sourceEntryItems      StockEntryItem[]      @relation("SourceItemWarehouse")
+  targetEntryItems      StockEntryItem[]      @relation("TargetItemWarehouse")
+  ledgerEntries         StockLedgerEntry[]
+  custodyTransferItems  CustodyTransferItem[]
+}
+
+model ItemGroup {
+  id            String  @id @default(cuid())
+  code          String  @unique
+  name          String
+  itemAttribute String  @default("DURABLE") // CONSUMABLE (مستهلك), DURABLE (مستديم)
+  etaCodeType   String  @default("EGS") // GS1, EGS
+  gpcCode       String?
+  items         Item[]
+}
+
+model Item {
+  id                   String                @id @default(cuid())
+  itemCode             String                @unique
+  name                 String
+  itemGroupId          String?
+  itemGroup            ItemGroup?            @relation(fields: [itemGroupId], references: [id])
+  uom                  String                @default("وحدة")
+  itemAttribute        String                @default("DURABLE") // CONSUMABLE, DURABLE
+  itemStatus           String                @default("جديد")
+  standardRate         Float                 @default(0)
+  reorderLevel         Float                 @default(5)
+  defaultWarehouseId   String?
+  defaultWarehouse     Warehouse?            @relation(fields: [defaultWarehouseId], references: [id])
+  hasSerialNo          Boolean               @default(false)
+  hasBatchNo           Boolean               @default(false)
+  etaCodeType          String                @default("EGS")
+  etaItemCode          String?
+  gpcCode              String?
+  description          String?
+  extraFieldsJson      String?
+  createdAt            DateTime              @default(now())
+  materialRequestItems MaterialRequestItem[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  stockEntryItems      StockEntryItem[]
+  ledgerEntries        StockLedgerEntry[]
+  custodyTransferItems CustodyTransferItem[]
+  purchaseInvoiceItems PurchaseInvoiceItem[]
+  salesInvoiceItems    SalesInvoiceItem[]
+  assets               Asset[]
+}
+
+model Supplier {
+  id                 String            @id @default(cuid())
+  code               String            @unique
+  name               String
+  supplierGroup      String            @default("موردين محليين")
+  taxId              String?
+  commercialReg      String?
+  phone              String?
+  email              String?
+  address            String?
+  withholdingTaxRate Float             @default(1) // 1% supply, 3% services/contracting (Form 41)
+  extraFieldsJson    String?
+  purchaseOrders     PurchaseOrder[]
+  stockEntries       StockEntry[]
+  purchaseInvoices   PurchaseInvoice[]
+}
+
+model MaterialRequest {
+  id              String                @id @default(cuid())
+  code            String                @unique
+  requestType     String                @default("ISSUE") // PURCHASE, ISSUE, TRANSFER
+  departmentId    String?
+  department      Department?           @relation(fields: [departmentId], references: [id])
+  requestedByName String
+  requiredDate    String
+  status          String                @default("PENDING") // DRAFT, PENDING, APPROVED, ORDERED, ISSUED, CANCELLED
+  remarks         String?
+  extraFieldsJson String?
+  createdAt       DateTime              @default(now())
+  items           MaterialRequestItem[]
+}
+
+model MaterialRequestItem {
+  id                String          @id @default(cuid())
+  materialRequestId String
+  materialRequest   MaterialRequest @relation(fields: [materialRequestId], references: [id], onDelete: Cascade)
+  itemId            String
+  item              Item            @relation(fields: [itemId], references: [id])
+  warehouseId       String?
+  warehouse         Warehouse?      @relation(fields: [warehouseId], references: [id])
+  qty               Float
+  estimatedRate     Float           @default(0)
+}
+
+model PurchaseOrder {
+  id                String              @id @default(cuid())
+  code              String              @unique
+  supplierId        String
+  supplier          Supplier            @relation(fields: [supplierId], references: [id])
+  orderDate         String
+  // Law 182/2018 Egyptian Procurement Methods
+  procurementMethod String              @default("DIRECT_ORDER") // DIRECT_ORDER, PUBLIC_TENDER, LOCAL_TENDER, LIMITED_TENDER, LOCAL_PRACTICE, LIMITED_PRACTICE
+  status            String              @default("DRAFT") // DRAFT, SUBMITTED, RECEIVED, BILLED, CANCELLED
+  costCenterId      String?
+  costCenter        CostCenter?         @relation(fields: [costCenterId], references: [id])
+  subtotal          Float               @default(0)
+  taxAmount         Float               @default(0)
+  totalAmount       Float               @default(0)
+  remarks           String?
+  extraFieldsJson   String?
+  createdAt         DateTime            @default(now())
+  items             PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  itemId          String
+  item            Item          @relation(fields: [itemId], references: [id])
+  warehouseId     String?
+  warehouse       Warehouse?    @relation(fields: [warehouseId], references: [id])
+  qty             Float
+  rate            Float
+  amount          Float
+}
+
+model StockEntry {
+  id                      String           @id @default(cuid())
+  code                    String           @unique
+  namingSeries            String           @default(".YYYY.-.MM.-")
+  entryType               String // MATERIAL_RECEIPT, MATERIAL_ISSUE, MATERIAL_TRANSFER, CUSTODY_RETURN, STOCK_RECONCILIATION
+  stockEntryTypeName      String           @default("إذن إضافة")
+  company                 String           @default("جامعة المنصورة الجديدة")
+  postingDate             String
+  postingTime             String           @default("09:00:00")
+  setPostingTime          Boolean          @default(false)
+  status                  String           @default("SUBMITTED") // DRAFT, SUBMITTED, CANCELLED
+  inspectionRequired      Boolean          @default(false)
+  applyPutawayRule        Boolean          @default(false)
+  sourceWarehouseId       String?
+  sourceWarehouse         Warehouse?       @relation("SourceWarehouse", fields: [sourceWarehouseId], references: [id])
+  targetWarehouseId       String?
+  targetWarehouse         Warehouse?       @relation("TargetWarehouse", fields: [targetWarehouseId], references: [id])
+  employeeId              String? // Custody receiver / assignee (custom_employee / default_target_employee)
+  employee                Employee?        @relation("TargetCustodyEmployee", fields: [employeeId], references: [id])
+  sourceEmployeeId        String? // Custody source employee (default_source_employee)
+  sourceEmployee          Employee?        @relation("SourceCustodyEmployee", fields: [sourceEmployeeId], references: [id])
+  defaultSourceEmployeeId String?
+  defaultTargetEmployeeId String?
+  departmentId            String?
+  department              Department?      @relation(fields: [departmentId], references: [id])
+  itemsAttribute          String           @default("DURABLE") // CONSUMABLE (مستهلك), DURABLE (مستديم)
+  supplierId              String?
+  supplier                Supplier?        @relation(fields: [supplierId], references: [id])
+  supplierInvoiceNo       String?
+  paperPermitNo           String? // Document Number (custom_document_number)
+  issueReceiveStock       String? // Issue / Receive Stock (custom_issue__receive_stock)
+  orderByName             String? // ترتيب حسب (custom_order_by)
+  returnAgainstCode       String? // العودة مقابل (return_against)
+  referenceSourceType     String? // Purchase Invoice, Purchase Order, Material Request
+  referenceSourceCode     String?
+  isCustodyReturn         Boolean          @default(false)
+  costCenterId            String?
+  costCenter              CostCenter?      @relation(fields: [costCenterId], references: [id])
+  project                 String?
+  printHeading            String?
+  letterHead              String?
+  isOpening               String           @default("لا") // لا | نعم
+  additionalCostsJson     String?
+  totalAdditionalCosts    Float            @default(0)
+  totalIncomingValue      Float            @default(0)
+  totalOutgoingValue      Float            @default(0)
+  valueDifference         Float            @default(0)
+  totalValue              Float            @default(0)
+  remarks                 String?
+  createdAt               DateTime         @default(now())
+  items                   StockEntryItem[]
+}
+
+model StockEntryItem {
+  id                 String     @id @default(cuid())
+  stockEntryId       String
+  stockEntry         StockEntry @relation(fields: [stockEntryId], references: [id], onDelete: Cascade)
+  itemId             String
+  item               Item       @relation(fields: [itemId], references: [id])
+  uom                String     @default("وحدة")
+  sourceWarehouseId  String?
+  sourceWarehouse    Warehouse? @relation("SourceItemWarehouse", fields: [sourceWarehouseId], references: [id])
+  targetWarehouseId  String?
+  targetWarehouse    Warehouse? @relation("TargetItemWarehouse", fields: [targetWarehouseId], references: [id])
+  qty                Float
+  quantityRequired   Float?
+  quantityPermitted  Float?
+  basicRate          Float      @default(0)
+  basicAmount        Float      @default(0)
+  additionalCost     Float      @default(0)
+  valuationRate      Float
+  amount             Float
+  allowZeroValuation Boolean    @default(false)
+  itemStatus         String     @default("جديد") // جديد | مستعمل | تالف
+  remark             String?
+  actualQty          Float      @default(0)
+  serialNo           String?
+  batchNo            String?
+  sourceCustodianId  String?
+  targetCustodianId  String?
+}
+
+model StockLedgerEntry {
+  id                   String    @id @default(cuid())
+  itemId               String
+  item                 Item      @relation(fields: [itemId], references: [id])
+  warehouseId          String
+  warehouse            Warehouse @relation(fields: [warehouseId], references: [id])
+  postingDate          String
+  voucherType          String // MATERIAL_RECEIPT, MATERIAL_ISSUE, MATERIAL_TRANSFER, CUSTODY_RETURN, STOCK_RECONCILIATION, CUSTODY_TRANSFER
+  voucherNo            String
+  actualQty            Float
+  qtyAfterTransaction  Float
+  valuationRate        Float
+  stockValueDifference Float
+  employeeId           String?
+  employee             Employee? @relation(fields: [employeeId], references: [id])
+  remarks              String?
+  createdAt            DateTime  @default(now())
+}
+
+model CustodyTransfer {
+  id             String                @id @default(cuid())
+  code           String                @unique
+  postingDate    String
+  fromEmployeeId String
+  fromEmployee   Employee              @relation("CustodyFromEmployee", fields: [fromEmployeeId], references: [id])
+  toEmployeeId   String
+  toEmployee     Employee              @relation("CustodyToEmployee", fields: [toEmployeeId], references: [id])
+  status         String                @default("SUBMITTED") // DRAFT, SUBMITTED, CANCELLED
+  remarks        String?
+  createdAt      DateTime              @default(now())
+  items          CustodyTransferItem[]
+}
+
+model CustodyTransferItem {
+  id                String          @id @default(cuid())
+  custodyTransferId String
+  custodyTransfer   CustodyTransfer @relation(fields: [custodyTransferId], references: [id], onDelete: Cascade)
+  itemId            String
+  item              Item            @relation(fields: [itemId], references: [id])
+  warehouseId       String?
+  warehouse         Warehouse?      @relation(fields: [warehouseId], references: [id])
+  qty               Float
+  serialNo          String?
+  condition         String          @default("جيدة")
+}
+
+model Asset {
+  id                      String      @id @default(cuid())
+  code                    String      @unique
+  name                    String
+  category                String
+  itemId                  String?
+  item                    Item?       @relation(fields: [itemId], references: [id])
+  location                String
+  departmentId            String?
+  department              Department? @relation(fields: [departmentId], references: [id])
+  costCenterId            String?
+  costCenter              CostCenter? @relation(fields: [costCenterId], references: [id])
+  custodianEmployeeId     String?
+  custodianEmployee       Employee?   @relation(fields: [custodianEmployeeId], references: [id])
+  purchaseDate            String
+  grossPurchaseAmount     Float
+  accumulatedDepreciation Float       @default(0)
+  currentValue            Float
+  depreciationMethod      String      @default("القسط الثابت")
+  usefulLifeMonths        Int         @default(60)
+  status                  String      @default("SUBMITTED") // SUBMITTED, PARTIALLY_DEPRECIATED, FULLY_DEPRECIATED, IN_MAINTENANCE, SCRAPPED, SOLD
+  extraFieldsJson         String?
+  createdAt               DateTime    @default(now())
+}
+
+// ============================================================================
+// 4. ACCOUNTING, COST CENTERS, BUDGETS, FORM 41 & ETA COMPLIANCE
+// ============================================================================
+
+model Account {
+  id                   String                @id @default(cuid())
+  accountNumber        String                @unique
+  name                 String
+  parentId             String?
+  parent               Account?              @relation("AccountTree", fields: [parentId], references: [id])
+  children             Account[]             @relation("AccountTree")
+  rootType             String // ASSET, LIABILITY, EXPENSE, REVENUE, EQUITY
+  isGroup              Boolean               @default(false)
+  currency             String                @default("EGP")
+  isActive             Boolean               @default(true)
+  journalLines         JournalEntryLine[]
+  glEntries            GLEntry[]
+  paidFromPayments     PaymentEntry[]        @relation("PaidFromAccount")
+  paidToPayments       PaymentEntry[]        @relation("PaidToAccount")
+  purchaseInvoiceItems PurchaseInvoiceItem[]
+  budgets              Budget[]
+}
+
+model JournalEntry {
+  id          String             @id @default(cuid())
+  code        String             @unique
+  postingDate String
+  voucherType String             @default("JOURNAL") // JOURNAL, BANK, CASH, PAYROLL, OPENING
+  status      String             @default("SUBMITTED") // DRAFT, SUBMITTED, CANCELLED
+  referenceNo String?
+  remarks     String?
+  totalDebit  Float              @default(0)
+  totalCredit     Float              @default(0)
+  extraFieldsJson String?
+  createdAt       DateTime           @default(now())
+  lines           JournalEntryLine[]
+}
+
+model JournalEntryLine {
+  id             String       @id @default(cuid())
+  journalEntryId String
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        Account      @relation(fields: [accountId], references: [id])
+  costCenterId   String?
+  costCenter     CostCenter?  @relation(fields: [costCenterId], references: [id])
+  partyType      String?
+  partyName      String?
+  debit          Float        @default(0)
+  credit         Float        @default(0)
+  description    String?
+}
+
+model GLEntry {
+  id           String      @id @default(cuid())
+  postingDate  String
+  accountId    String
+  account      Account     @relation(fields: [accountId], references: [id])
+  costCenterId String?
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id])
+  partyType    String?
+  partyName    String?
+  voucherType  String // JOURNAL_ENTRY, PURCHASE_INVOICE, SALES_INVOICE, PAYMENT_ENTRY, SALARY_SLIP
+  voucherNo    String
+  debit        Float       @default(0)
+  credit       Float       @default(0)
+  remarks      String?
+  isCancelled  Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+}
+
+model PurchaseInvoice {
+  id                   String                @id @default(cuid())
+  code                 String                @unique
+  supplierId           String
+  supplier             Supplier              @relation(fields: [supplierId], references: [id])
+  supplierInvoiceNo    String?
+  postingDate          String
+  dueDate              String
+  costCenterId         String?
+  costCenter           CostCenter?           @relation(fields: [costCenterId], references: [id])
+  status               String                @default("UNPAID") // DRAFT, UNPAID, PARTIALLY_PAID, PAID, CANCELLED
+  subtotal             Float                 @default(0)
+  vatRate              Float                 @default(14)
+  vatAmount            Float                 @default(0)
+  withholdingTaxRate   Float                 @default(1) // Form 41
+  withholdingTaxAmount Float                 @default(0)
+  netPayable           Float                 @default(0)
+  paidAmount           Float                 @default(0)
+  taxNature            String                @default("توريدات") // توريدات (1%), مقاولات وخدمات (3%), مهن حرة (5%)
+  remarks              String?
+  extraFieldsJson      String?
+  createdAt            DateTime              @default(now())
+  items                PurchaseInvoiceItem[]
+}
+
+model PurchaseInvoiceItem {
+  id                String          @id @default(cuid())
+  purchaseInvoiceId String
+  purchaseInvoice   PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Cascade)
+  itemId            String?
+  item              Item?           @relation(fields: [itemId], references: [id])
+  description       String
+  qty               Float
+  rate              Float
+  amount            Float
+  expenseAccountId  String?
+  expenseAccount    Account?        @relation(fields: [expenseAccountId], references: [id])
+}
+
+model SalesInvoice {
+  id                    String             @id @default(cuid())
+  code                  String             @unique
+  customerName          String
+  customerTaxId         String?
+  customerType          String             @default("B") // B (Business), P (Person), F (Foreign)
+  postingDate           String
+  dueDate               String
+  costCenterId          String?
+  costCenter            CostCenter?        @relation(fields: [costCenterId], references: [id])
+  status                String             @default("UNPAID") // DRAFT, UNPAID, PARTIALLY_PAID, PAID, CANCELLED
+  subtotal              Float              @default(0)
+  vatRate               Float              @default(0)
+  vatAmount             Float              @default(0)
+  totalAmount           Float              @default(0)
+  paidAmount            Float              @default(0)
+  // ETA e-Invoicing fields (erpnext_egypt_compliance)
+  etaStatus             String             @default("SUBMITTED") // NOT_SUBMITTED, SUBMITTED, VALID, INVALID, REJECTED, CANCELLED
+  etaUuid               String?
+  etaSubmissionId       String?
+  etaLongKey            String?
+  etaCancellationReason String?
+  remarks               String?
+  extraFieldsJson       String?
+  createdAt             DateTime           @default(now())
+  items                 SalesInvoiceItem[]
+}
+
+model SalesInvoiceItem {
+  id             String       @id @default(cuid())
+  salesInvoiceId String
+  salesInvoice   SalesInvoice @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
+  itemId         String?
+  item           Item?        @relation(fields: [itemId], references: [id])
+  description    String
+  etaCode        String?
+  qty            Float
+  rate           Float
+  amount         Float
+}
+
+model PaymentEntry {
+  id                String      @id @default(cuid())
+  code              String      @unique
+  paymentType       String // PAY, RECEIVE, INTERNAL_TRANSFER
+  postingDate       String
+  partyType         String? // SUPPLIER, CUSTOMER, EMPLOYEE
+  partyName         String?
+  paidFromAccountId String
+  paidFromAccount   Account     @relation("PaidFromAccount", fields: [paidFromAccountId], references: [id])
+  paidToAccountId   String
+  paidToAccount     Account     @relation("PaidToAccount", fields: [paidToAccountId], references: [id])
+  costCenterId      String?
+  costCenter        CostCenter? @relation(fields: [costCenterId], references: [id])
+  modeOfPayment     String      @default("تحويل بنكي")
+  referenceNo       String?
+  amount            Float
+  status            String      @default("SUBMITTED") // DRAFT, SUBMITTED, CANCELLED
+  remarks           String?
+  extraFieldsJson   String?
+  createdAt         DateTime    @default(now())
+}
+
+model Budget {
+  id           String     @id @default(cuid())
+  fiscalYear   String     @default("2026-2027")
+  costCenterId String
+  costCenter   CostCenter @relation(fields: [costCenterId], references: [id])
+  accountId    String
+  account      Account    @relation(fields: [accountId], references: [id])
+  budgetAmount Float
+  remarks      String?
+
+  @@unique([fiscalYear, costCenterId, accountId])
+}
+
+model MigrationLog {
+  id           String   @id @default(cuid())
+  entityType   String
+  sourceFormat String // EXCEL, CSV, ERPNEXT_API
+  fileName     String
+  totalRows    Int
+  importedRows Int
+  skippedRows  Int
+  status       String   @default("COMPLETED") // COMPLETED, PARTIAL, FAILED
+  summary      String?
+  createdAt    DateTime @default(now())
+}
+
+// ============================================================================
+// 5. UNIVERSAL WORKSPACE RECORDS (Extended Reports & Masters DocTypes)
+// ============================================================================
+
+model WorkspaceRecord {
+  id          String   @id @default(cuid())
+  workspaceId String
+  docType     String
+  code        String
+  title       String
+  status      String   @default("نشط")
+  partyName   String?
+  refDate     String?
+  amount      Float    @default(0)
+  notes       String?
+  dataJson    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId, docType])
+  @@index([docType])
+}
+
+// ============================================================================
+// 6. ENTERPRISE WORKFLOWS, ATTACHMENTS, NOTIFICATIONS & AUDIT TRAIL
+// ============================================================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  docType     String
+  docId       String
+  docCode     String?
+  action      String // CREATED, UPDATED, SUBMITTED, APPROVED, REJECTED, CANCELLED, ATTACHMENT_ADDED, CONVERTED, AUTO_GL_POSTED, LOGIN
+  actorUserId String?
+  actorName   String
+  actorRole   String
+  details     String?
+  createdAt   DateTime @default(now())
+
+  @@index([docType, docId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id              String   @id @default(cuid())
+  recipientRole   String   @default("ALL") // SUPER_ADMIN, HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, EMPLOYEE, ALL
+  recipientUserId String?
+  title           String
+  message         String
+  docType         String?
+  docCode         String?
+  href            String?
+  isRead          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([recipientRole, isRead])
+  @@index([createdAt])
+}
+
+model DocumentAttachment {
+  id          String   @id @default(cuid())
+  docType     String
+  docId       String
+  docCode     String?
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  storagePath String
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+
+  @@index([docType, docId])
+}
+
+model ApprovalRequest {
+  id                  String   @id @default(cuid())
+  docType             String
+  docId               String
+  docCode             String
+  title               String
+  requestedBy         String
+  currentStep         Int      @default(1)
+  totalSteps          Int      @default(2)
+  currentApproverRole String   @default("SUPER_ADMIN") // HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, SUPER_ADMIN
+  status              String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  amount              Float    @default(0)
+  decisionNotes       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([docType, docId])
+  @@index([status, currentApproverRole])
+}

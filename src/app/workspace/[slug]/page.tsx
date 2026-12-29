@@ -67,6 +67,10 @@ export default function AdminWorkspacePage() {
 
   const [sysData, setSysData] = useState<any>(null);
   const [userForm, setUserForm] = useState({ fullName: "", email: "", password: "", role: "EMPLOYEE" });
+  const [editingScopeUser, setEditingScopeUser] = useState<any>(null);
+  const [scopeRole, setScopeRole] = useState("EMPLOYEE");
+  const [scopeDepts, setScopeDepts] = useState<string[]>([]);
+  const [scopeWarehouses, setScopeWarehouses] = useState<string[]>([]);
   const [settingsForm, setSettingsForm] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
@@ -131,6 +135,28 @@ export default function AdminWorkspacePage() {
     loadSystem();
   }
 
+  async function handleSaveUserScope(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingScopeUser) return;
+    setSaving(true);
+    const res = await fetch("/api/system", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "UPDATE_USER_RBAC",
+        id: editingScopeUser.id,
+        role: scopeRole,
+        allowedDepartmentIds: scopeDepts,
+        allowedWarehouseIds: scopeWarehouses,
+      }),
+    });
+    setSaving(false);
+    if (!res.ok) return notify("تعذر تحديث صلاحيات ونطاق المستخدم", "danger");
+    setEditingScopeUser(null);
+    notify("تم تحديث صلاحيات الدور ونطاق الكليات والمخازن بنجاح");
+    loadSystem();
+  }
+
   async function handleToggleUser(id: string, isActive: boolean) {
     const res = await fetch("/api/system", {
       method: "POST",
@@ -185,32 +211,145 @@ export default function AdminWorkspacePage() {
               <div className="flex justify-end"><button type="submit" disabled={saving} className="nmu-btn-primary"><ShieldCheck className="w-4 h-4" /><span>إنشاء الحساب</span></button></div>
             </form>
           )}
+          {editingScopeUser && (
+            <form onSubmit={handleSaveUserScope} className="p-4 rounded-[8px] bg-[#FAFBFD] border border-[#0F2239]/25 space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-[13px] font-extrabold text-[#0F2239]">
+                  تخصيص صلاحيات ونطاق الوصول (RBAC Scope): {editingScopeUser.fullName} ({editingScopeUser.email})
+                </p>
+                <button type="button" onClick={() => setEditingScopeUser(null)} className="text-[12px] text-[#6B7787]">إغلاق ✕</button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <FieldLabel label="الدور الوظيفي (Role)">
+                  <select value={scopeRole} onChange={(e) => setScopeRole(e.target.value)} className="nmu-input">
+                    {Object.entries(ROLE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </FieldLabel>
+                <div className="space-y-1.5">
+                  <p className="text-[12px] font-bold text-[#334155]">نطاق الإدارات والكليات (فارغ = الكل)</p>
+                  <div className="max-h-36 overflow-y-auto border border-[#DCE2EB] rounded-[6px] p-2 bg-white space-y-1">
+                    {(sysData?.departments || []).map((d: any) => (
+                      <label key={d.id} className="flex items-center gap-2 text-[11.5px] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scopeDepts.includes(d.id)}
+                          onChange={(e) =>
+                            setScopeDepts((prev) =>
+                              e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id)
+                            )
+                          }
+                          className="accent-[#931A23]"
+                        />
+                        <span>{d.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-[12px] font-bold text-[#334155]">نطاق المخازن المسموحة (فارغ = الكل)</p>
+                  <div className="max-h-36 overflow-y-auto border border-[#DCE2EB] rounded-[6px] p-2 bg-white space-y-1">
+                    {(sysData?.warehouses || []).map((w: any) => (
+                      <label key={w.id} className="flex items-center gap-2 text-[11.5px] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scopeWarehouses.includes(w.id)}
+                          onChange={(e) =>
+                            setScopeWarehouses((prev) =>
+                              e.target.checked ? [...prev, w.id] : prev.filter((x) => x !== w.id)
+                            )
+                          }
+                          className="accent-[#931A23]"
+                        />
+                        <span>{w.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setEditingScopeUser(null)} className="nmu-btn-secondary py-1.5 text-[12px]">إلغاء</button>
+                <button type="submit" disabled={saving} className="nmu-btn-primary py-1.5 text-[12px]"><Save className="w-3.5 h-3.5" /><span>حفظ الصلاحيات والنطاق</span></button>
+              </div>
+            </form>
+          )}
           <table className="w-full text-[12.5px]">
             <thead>
               <tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]">
                 <th className="text-right py-2.5 px-4 font-bold">الاسم</th>
                 <th className="text-right py-2.5 px-4 font-bold">البريد الجامعي</th>
                 <th className="text-right py-2.5 px-4 font-bold">الدور</th>
+                <th className="text-right py-2.5 px-4 font-bold">نطاق الوصول (RBAC)</th>
                 <th className="text-right py-2.5 px-4 font-bold">الحالة</th>
                 <th className="text-right py-2.5 px-4 font-bold">تحكم</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8ECF2]">
-              {(sysData?.users || []).map((u: any) => (
-                <tr key={u.id}>
-                  <td className="py-2.5 px-4 font-bold text-[#0F2239]">{u.fullName}</td>
-                  <td className="py-2.5 px-4 font-mono text-[12px]" dir="ltr">{u.email}</td>
-                  <td className="py-2.5 px-4"><StatusBadge tone="info">{ROLE_LABELS[u.role as UserRole] || u.role}</StatusBadge></td>
-                  <td className="py-2.5 px-4"><StatusBadge tone={u.isActive ? "success" : "danger"}>{u.isActive ? "نشط" : "موقوف"}</StatusBadge></td>
-                  <td className="py-2.5 px-4">
-                    <button type="button" onClick={() => handleToggleUser(u.id, !u.isActive)} className="nmu-btn-secondary py-1 px-2.5 text-[11px]">
-                      {u.isActive ? "إيقاف" : "تفعيل"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {(sysData?.users || []).map((u: any) => {
+                const deptCnt = u.allowedDepartmentIds ? u.allowedDepartmentIds.split(",").filter(Boolean).length : 0;
+                const whCnt = u.allowedWarehouseIds ? u.allowedWarehouseIds.split(",").filter(Boolean).length : 0;
+                return (
+                  <tr key={u.id}>
+                    <td className="py-2.5 px-4 font-bold text-[#0F2239]">{u.fullName}</td>
+                    <td className="py-2.5 px-4 font-mono text-[12px]" dir="ltr">{u.email}</td>
+                    <td className="py-2.5 px-4"><StatusBadge tone="info">{ROLE_LABELS[u.role as UserRole] || u.role}</StatusBadge></td>
+                    <td className="py-2.5 px-4 text-[11.5px] text-[#556171]">
+                      {deptCnt === 0 && whCnt === 0 ? "كل الكليات والمخازن" : `${deptCnt || "كل"} إدارات • ${whCnt || "كل"} مخازن`}
+                    </td>
+                    <td className="py-2.5 px-4"><StatusBadge tone={u.isActive ? "success" : "danger"}>{u.isActive ? "نشط" : "موقوف"}</StatusBadge></td>
+                    <td className="py-2.5 px-4">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingScopeUser(u);
+                            setScopeRole(u.role);
+                            setScopeDepts(u.allowedDepartmentIds ? u.allowedDepartmentIds.split(",").filter(Boolean) : []);
+                            setScopeWarehouses(u.allowedWarehouseIds ? u.allowedWarehouseIds.split(",").filter(Boolean) : []);
+                          }}
+                          className="nmu-btn-secondary py-1 px-2.5 text-[11px]"
+                        >
+                          نطاق الصلاحيات
+                        </button>
+                        <button type="button" onClick={() => handleToggleUser(u.id, !u.isActive)} className="nmu-btn-secondary py-1 px-2.5 text-[11px]">
+                          {u.isActive ? "إيقاف" : "تفعيل"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+
+          {(sysData?.recentAudits || []).length > 0 && (
+            <div className="pt-4 border-t border-[#E8ECF2] space-y-2">
+              <p className="text-[13px] font-extrabold text-[#0F2239]">سجل التدقيق الحديث للنظام (System Audit Trail)</p>
+              <div className="overflow-x-auto border border-[#E8ECF2] rounded-[8px]">
+                <table className="w-full text-[11.5px]">
+                  <thead>
+                    <tr className="bg-[#F7F8FA] border-b border-[#E8ECF2]">
+                      <th className="py-2 px-3 text-right">الوقت</th>
+                      <th className="py-2 px-3 text-right">المستخدم</th>
+                      <th className="py-2 px-3 text-right">العملية</th>
+                      <th className="py-2 px-3 text-right">المستند</th>
+                      <th className="py-2 px-3 text-right">التفاصيل</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E8ECF2]">
+                    {(sysData?.recentAudits || []).slice(0, 15).map((a: any) => (
+                      <tr key={a.id}>
+                        <td className="py-1.5 px-3 font-mono text-[#6B7787]">{new Date(a.createdAt).toLocaleString("ar-EG")}</td>
+                        <td className="py-1.5 px-3 font-bold">{a.actorName}</td>
+                        <td className="py-1.5 px-3"><StatusBadge tone="neutral">{a.action}</StatusBadge></td>
+                        <td className="py-1.5 px-3 font-mono text-[#931A23]">{a.docType} {a.docCode || ""}</td>
+                        <td className="py-1.5 px-3 text-[#556171]">{a.details || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       );
     }

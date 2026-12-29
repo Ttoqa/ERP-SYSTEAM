@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { FieldLabel, PrintHeader, SectionHeader, StatusBadge } from "@/components/UiPrimitives";
+import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 import {
   formatEGP,
   ITEM_ATTRIBUTE_LABELS,
@@ -841,6 +842,26 @@ export function StockEntryWorkspaceTab({
     await onReload();
   }
 
+  async function handleAutoConvert(action: "RECEIPT_TO_INVOICE" | "RECEIPT_TO_ASSETS", entry: any) {
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/automation/convert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, stockEntryId: entry.id }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        onNotify(out.error || "تعذر تنفيذ التحويل الآلي", "danger");
+        return;
+      }
+      onNotify(out.message || "تم التحويل الآلي بنجاح", "success");
+      await onReload();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const filteredEntries = useMemo(() => {
     return (data?.stockEntries || []).filter((se: any) => {
       if (filterType && se.entryType !== filterType) return false;
@@ -921,6 +942,28 @@ export function StockEntryWorkspaceTab({
                 <CheckCircle2 className="w-4 h-4" />
                 <span>اعتماد وترحيل الإذن</span>
               </button>
+            )}
+            {activeDoc.status === "SUBMITTED" && activeDoc.entryType === "MATERIAL_RECEIPT" && (
+              <>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleAutoConvert("RECEIPT_TO_INVOICE", activeDoc)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#008B9B] text-white text-[12px] font-bold hover:bg-[#007381]"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>تحويل لفاتورة مشتريات (نموذج 41)</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleAutoConvert("RECEIPT_TO_ASSETS", activeDoc)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#0F2239] text-white text-[12px] font-bold hover:bg-[#1e3554]"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>تسجيل كأصول ثابتة</span>
+                </button>
+              </>
             )}
             {activeDoc.status === "SUBMITTED" && activeDoc.entryType === "MATERIAL_ISSUE" && (
               <button
@@ -1232,6 +1275,18 @@ export function StockEntryWorkspaceTab({
             </div>
           </div>
         </div>
+
+        {/* Inline Approval Workflow, Real File Attachments & Audit Trail (ZERO Popups!) */}
+        <DocumentActivityPanel
+          docType="Stock Entry"
+          docId={activeDoc.id}
+          docCode={activeDoc.code}
+          docTitle={`${activeDoc.stockEntryTypeName || "إذن مخزني"} — ${activeDoc.code}`}
+          amount={activeDoc.totalIncomingValue || activeDoc.totalValue || 0}
+          href="/stock?ws=stock"
+          onNotify={onNotify}
+          onStatusChanged={onReload}
+        />
       </div>
     );
   }

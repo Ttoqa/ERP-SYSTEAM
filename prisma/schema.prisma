@@ -12,16 +12,18 @@ datasource db {
 // ============================================================================
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  fullName     String
-  role         String   @default("EMPLOYEE") // SUPER_ADMIN, HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, EMPLOYEE, READ_ONLY
-  departmentId String?
-  employeeId   String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  email                String   @unique
+  passwordHash         String
+  fullName             String
+  role                 String   @default("EMPLOYEE") // SUPER_ADMIN, HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, EMPLOYEE, READ_ONLY
+  departmentId         String?
+  employeeId           String?
+  allowedDepartmentIds String? // Comma-separated Department IDs (empty = all)
+  allowedWarehouseIds  String? // Comma-separated Warehouse IDs (empty = all)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
 
 model CompanySettings {
@@ -999,4 +1001,75 @@ model WorkspaceRecord {
 
   @@index([workspaceId, docType])
   @@index([docType])
+}
+
+// ============================================================================
+// 6. ENTERPRISE WORKFLOWS, ATTACHMENTS, NOTIFICATIONS & AUDIT TRAIL
+// ============================================================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  docType     String
+  docId       String
+  docCode     String?
+  action      String // CREATED, UPDATED, SUBMITTED, APPROVED, REJECTED, CANCELLED, ATTACHMENT_ADDED, CONVERTED, AUTO_GL_POSTED, LOGIN
+  actorUserId String?
+  actorName   String
+  actorRole   String
+  details     String?
+  createdAt   DateTime @default(now())
+
+  @@index([docType, docId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id              String   @id @default(cuid())
+  recipientRole   String   @default("ALL") // SUPER_ADMIN, HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, EMPLOYEE, ALL
+  recipientUserId String?
+  title           String
+  message         String
+  docType         String?
+  docCode         String?
+  href            String?
+  isRead          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  @@index([recipientRole, isRead])
+  @@index([createdAt])
+}
+
+model DocumentAttachment {
+  id          String   @id @default(cuid())
+  docType     String
+  docId       String
+  docCode     String?
+  fileName    String
+  mimeType    String
+  fileSize    Int
+  storagePath String
+  uploadedBy  String
+  createdAt   DateTime @default(now())
+
+  @@index([docType, docId])
+}
+
+model ApprovalRequest {
+  id                  String   @id @default(cuid())
+  docType             String
+  docId               String
+  docCode             String
+  title               String
+  requestedBy         String
+  currentStep         Int      @default(1)
+  totalSteps          Int      @default(2)
+  currentApproverRole String   @default("SUPER_ADMIN") // HR_MANAGER, STOCK_MANAGER, ACCOUNTANT, SUPER_ADMIN
+  status              String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  amount              Float    @default(0)
+  decisionNotes       String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([docType, docId])
+  @@index([status, currentApproverRole])
 }

@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ArrowUpLeft,
   BarChart3,
+  Copy,
+  Edit3,
   ExternalLink,
   FileSpreadsheet,
   FolderOpen,
@@ -26,6 +28,7 @@ import {
 import { StatusBadge } from "@/components/UiPrimitives";
 import { formatEGP } from "@/lib/format";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
+import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 
 export interface ErpOpenTab {
   id: string;
@@ -93,6 +96,8 @@ export function ErpWorkspaceView({
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<RecordRow | null>(null);
+  const [duplicateSeed, setDuplicateSeed] = useState<Record<string, unknown> | null>(null);
   const [inspectRecord, setInspectRecord] = useState<RecordRow | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -127,6 +132,8 @@ export function ErpWorkspaceView({
     if (needsUniversalFetch && activeTab) {
       setSearchQuery("");
       setShowAddForm(false);
+      setEditingRecord(null);
+      setDuplicateSeed(null);
       setInspectRecord(null);
       fetchUniversalRecords(activeTab.linkTo);
     }
@@ -148,14 +155,15 @@ export function ErpWorkspaceView({
     if (!activeTab) return;
     setSaving(true);
     try {
+      const isEdit = Boolean(editingRecord);
       const res = await fetch("/api/workspace-records", {
-        method: "POST",
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspaceId,
-          docType: activeTab.linkTo,
-          data: formValues,
-        }),
+        body: JSON.stringify(
+          isEdit
+            ? { id: editingRecord!.id, data: formValues }
+            : { workspaceId, docType: activeTab.linkTo, data: formValues }
+        ),
       });
       const out = await res.json();
       if (!res.ok) {
@@ -163,7 +171,14 @@ export function ErpWorkspaceView({
         return;
       }
       setShowAddForm(false);
-      onNotify?.(`تم حفظ السجل في «${activeTab.label}» بنجاح`, "success");
+      setEditingRecord(null);
+      setDuplicateSeed(null);
+      onNotify?.(
+        isEdit
+          ? `تم تحديث السجل ${editingRecord!.code} بنجاح`
+          : `تم حفظ السجل في «${activeTab.label}» بنجاح`,
+        "success"
+      );
       fetchUniversalRecords(activeTab.linkTo);
     } finally {
       setSaving(false);
@@ -494,33 +509,77 @@ export function ErpWorkspaceView({
             />
           </div>
 
-          {showAddForm && !readOnlyCore && (
-            <div className="print:hidden">
+          {(showAddForm || editingRecord) && !readOnlyCore && (
+            <div className="print:hidden space-y-4">
               <DynamicDocTypeForm
                 docType={activeTab.linkTo}
-                titleAr={activeTab.label}
+                titleAr={
+                  editingRecord
+                    ? `تعديل ${activeTab.label} — ${editingRecord.code}`
+                    : duplicateSeed
+                      ? `نسخ ${activeTab.label}`
+                      : activeTab.label
+                }
+                initialValues={
+                  editingRecord?.dataJson
+                    ? (() => {
+                        try {
+                          return JSON.parse(editingRecord.dataJson || "{}");
+                        } catch {
+                          return {};
+                        }
+                      })()
+                    : duplicateSeed || undefined
+                }
+                submitLabel={editingRecord ? "حفظ التعديلات" : "حفظ"}
                 submitting={saving}
                 onSubmit={handleCreateUniversalRecord}
-                onCancel={() => setShowAddForm(false)}
+                onCancel={() => {
+                  setShowAddForm(false);
+                  setEditingRecord(null);
+                  setDuplicateSeed(null);
+                }}
               />
+              {editingRecord && (
+                <DocumentActivityPanel
+                  docType={activeTab.linkTo}
+                  docId={editingRecord.id}
+                  docCode={editingRecord.code}
+                  docTitle={editingRecord.title}
+                  amount={editingRecord.amount ?? 0}
+                  onNotify={onNotify}
+                  onStatusChanged={() => fetchUniversalRecords(activeTab.linkTo)}
+                />
+              )}
             </div>
           )}
 
-          {inspectRecord && inspectRecord.dataJson && (
-            <div className="print:hidden">
-              <DynamicDocTypeForm
+          {inspectRecord && !editingRecord && (
+            <div className="print:hidden space-y-4">
+              {inspectRecord.dataJson && (
+                <DynamicDocTypeForm
+                  docType={activeTab.linkTo}
+                  titleAr={`${activeTab.label} — ${inspectRecord.code}`}
+                  initialValues={(() => {
+                    try {
+                      return JSON.parse(inspectRecord.dataJson || "{}");
+                    } catch {
+                      return {};
+                    }
+                  })()}
+                  readOnly
+                  onSubmit={() => {}}
+                  onCancel={() => setInspectRecord(null)}
+                />
+              )}
+              <DocumentActivityPanel
                 docType={activeTab.linkTo}
-                titleAr={`${activeTab.label} — ${inspectRecord.code}`}
-                initialValues={(() => {
-                  try {
-                    return JSON.parse(inspectRecord.dataJson || "{}");
-                  } catch {
-                    return {};
-                  }
-                })()}
-                readOnly
-                onSubmit={() => {}}
-                onCancel={() => setInspectRecord(null)}
+                docId={inspectRecord.id}
+                docCode={inspectRecord.code}
+                docTitle={inspectRecord.title}
+                amount={inspectRecord.amount ?? 0}
+                onNotify={onNotify}
+                onStatusChanged={() => fetchUniversalRecords(activeTab.linkTo)}
               />
             </div>
           )}
@@ -535,7 +594,7 @@ export function ErpWorkspaceView({
                   <th className="text-right py-2.5 px-3 font-bold">التاريخ</th>
                   <th className="text-right py-2.5 px-3 font-bold">القيمة</th>
                   <th className="text-right py-2.5 px-3 font-bold">الحالة</th>
-                  {!readOnlyCore && <th className="text-center py-2.5 px-2 font-bold print:hidden">حذف</th>}
+                  {!readOnlyCore && <th className="text-center py-2.5 px-2 font-bold print:hidden">إجراءات</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8ECF2]">
@@ -558,17 +617,17 @@ export function ErpWorkspaceView({
                   filteredRecords.map((r) => (
                     <tr key={r.id} className="hover:bg-[#F8F9FC]">
                       <td className="py-2 px-3 font-mono font-bold text-[#931A23]">
-                        {r.dataJson ? (
-                          <button
-                            type="button"
-                            onClick={() => setInspectRecord(r)}
-                            className="hover:underline"
-                          >
-                            {r.code}
-                          </button>
-                        ) : (
-                          r.code
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRecord(null);
+                            setInspectRecord(r);
+                          }}
+                          className="hover:underline"
+                          title="عرض تفاصيل المستند والمرفقات وسجل التدقيق"
+                        >
+                          {r.code}
+                        </button>
                       </td>
                       <td className="py-2 px-3">
                         <p className="font-bold text-[#0F2239]">{r.title}</p>
@@ -587,14 +646,47 @@ export function ErpWorkspaceView({
                       {!readOnlyCore && (
                         <td className="py-2 px-2 text-center print:hidden">
                           {r.source === "CUSTOM" ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteUniversalRecord(r.id)}
-                              className="p-1 text-[#931A23] hover:bg-[#FEE2E2] rounded"
-                              title="حذف السجل"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInspectRecord(null);
+                                  setShowAddForm(false);
+                                  setEditingRecord(r);
+                                }}
+                                className="p-1 text-[#0F2239] hover:bg-[#E8ECF2] rounded"
+                                title="تعديل السجل"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  let parsed: Record<string, unknown> = {};
+                                  try {
+                                    parsed = r.dataJson ? JSON.parse(r.dataJson) : {};
+                                  } catch {
+                                    parsed = {};
+                                  }
+                                  setInspectRecord(null);
+                                  setEditingRecord(null);
+                                  setDuplicateSeed(parsed);
+                                  setShowAddForm(true);
+                                }}
+                                className="p-1 text-[#008B9B] hover:bg-[#E0F7FA] rounded"
+                                title="نسخ كسجل جديد"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUniversalRecord(r.id)}
+                                className="p-1 text-[#931A23] hover:bg-[#FEE2E2] rounded"
+                                title="حذف السجل"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           ) : (
                             "—"
                           )}

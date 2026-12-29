@@ -34,6 +34,7 @@ import { formatEGP, EMPLOYMENT_TYPE_LABELS, ATTENDANCE_STATUS_LABELS, PERMISSION
 import { ShiftAttendanceWorkspace } from "@/components/hr/ShiftAttendanceWorkspace";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
+import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 
 type HrWorkspaceId =
   | "hr"
@@ -514,32 +515,43 @@ function HrWorkspacesInner() {
           )}
 
           {inspectEmp && (
-            <DynamicDocTypeForm
-              docType="Employee"
-              titleAr={`ملف الموظف — ${inspectEmp.fullName} (${inspectEmp.employeeCode})`}
-              initialValues={(() => {
-                try {
-                  return inspectEmp.extraFieldsJson
-                    ? JSON.parse(inspectEmp.extraFieldsJson)
-                    : {
-                        first_name: inspectEmp.fullName,
-                        custom_national_id: inspectEmp.nationalId,
-                        gender: inspectEmp.gender,
-                        date_of_joining: inspectEmp.joiningDate,
-                        designation: inspectEmp.designation,
-                        department: inspectEmp.departmentId || "",
-                        default_shift: inspectEmp.shiftId || "",
-                        company_email: inspectEmp.email || "",
-                        cell_number: inspectEmp.phone || "",
-                      };
-                } catch {
-                  return {};
-                }
-              })()}
-              readOnly
-              onSubmit={() => {}}
-              onCancel={() => setInspectEmp(null)}
-            />
+            <div className="space-y-4">
+              <DynamicDocTypeForm
+                docType="Employee"
+                titleAr={`ملف الموظف — ${inspectEmp.fullName} (${inspectEmp.employeeCode})`}
+                initialValues={(() => {
+                  try {
+                    return inspectEmp.extraFieldsJson
+                      ? JSON.parse(inspectEmp.extraFieldsJson)
+                      : {
+                          first_name: inspectEmp.fullName,
+                          custom_national_id: inspectEmp.nationalId,
+                          gender: inspectEmp.gender,
+                          date_of_joining: inspectEmp.joiningDate,
+                          designation: inspectEmp.designation,
+                          department: inspectEmp.departmentId || "",
+                          default_shift: inspectEmp.shiftId || "",
+                          company_email: inspectEmp.email || "",
+                          cell_number: inspectEmp.phone || "",
+                        };
+                  } catch {
+                    return {};
+                  }
+                })()}
+                readOnly
+                onSubmit={() => {}}
+                onCancel={() => setInspectEmp(null)}
+              />
+              <DocumentActivityPanel
+                docType="Employee"
+                docId={inspectEmp.id}
+                docCode={inspectEmp.employeeCode}
+                docTitle={inspectEmp.fullName}
+                href="/hr?ws=hr"
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
           )}
 
           {statementEmp && (

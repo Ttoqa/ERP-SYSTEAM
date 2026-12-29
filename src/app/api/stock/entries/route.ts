@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { logAudit, pushNotification } from "@/lib/audit";
 
 type AdditionalCostRow = {
   description: string;
@@ -152,6 +153,56 @@ async function postStockLedgerEntries(params: {
       }
       if (line.targetWarehouseId) {
         await writeRow(line.itemId, line.targetWarehouseId, line.qty * factor, line.valuationRate, null);
+      }
+    }
+  }
+
+  // Automatic Perpetual Inventory GL Entry (Pillar 2)
+  if (params.entryType !== "MATERIAL_TRANSFER") {
+    const totalAmount = round2(
+      params.lines.reduce((sum, l) => sum + Math.abs(l.qty * l.valuationRate), 0)
+    );
+    if (totalAmount > 0) {
+      const invAcc =
+        (await prisma.account.findFirst({ where: { accountNumber: { startsWith: "121" }, isGroup: false } })) ||
+        (await prisma.account.findFirst({ where: { rootType: "ASSET", isGroup: false } }));
+      const contraAcc =
+        params.entryType === "MATERIAL_ISSUE"
+          ? (await prisma.account.findFirst({ where: { accountNumber: "3210001" } })) ||
+            (await prisma.account.findFirst({ where: { rootType: "EXPENSE", isGroup: false } }))
+          : (await prisma.account.findFirst({ where: { accountNumber: "2110001" } })) ||
+            (await prisma.account.findFirst({ where: { rootType: "LIABILITY", isGroup: false } }));
+
+      if (invAcc && contraAcc) {
+        const isInbound =
+          params.entryType === "MATERIAL_RECEIPT" ||
+          params.entryType === "CUSTODY_RETURN" ||
+          params.entryType === "STOCK_RECONCILIATION";
+        const effectiveInbound = params.reverse ? !isInbound : isInbound;
+        const prefix = params.reverse ? "عكس قيد مخزون آلي — " : "قيد مخزون آلي (Perpetual GL) — ";
+
+        await prisma.gLEntry.createMany({
+          data: [
+            {
+              postingDate: params.postingDate,
+              accountId: invAcc.id,
+              voucherType: "STOCK_ENTRY",
+              voucherNo: params.code,
+              debit: effectiveInbound ? totalAmount : 0,
+              credit: effectiveInbound ? 0 : totalAmount,
+              remarks: `${prefix}${params.code}`,
+            },
+            {
+              postingDate: params.postingDate,
+              accountId: contraAcc.id,
+              voucherType: "STOCK_ENTRY",
+              voucherNo: params.code,
+              debit: effectiveInbound ? 0 : totalAmount,
+              credit: effectiveInbound ? totalAmount : 0,
+              remarks: `${prefix}${params.code}`,
+            },
+          ],
+        });
       }
     }
   }
@@ -516,6 +567,27 @@ export async function POST(req: Request) {
         lines: preparedLines,
       });
     }
+
+    await Promise.all([
+      logAudit({
+        docType: "Stock Entry",
+        docId: stockEntry.id,
+        docCode: stockEntry.code,
+        action: targetStatus === "SUBMITTED" ? "SUBMITTED" : "CREATED",
+        session,
+        details: `${stockEntry.stockEntryTypeName} (${stockEntry.items.length} صنف — ${stockEntry.totalValue} ج.م)${targetStatus === "SUBMITTED" ? " + ترحيل قيد المخزون الآلي" : " (مسودة)"}`,
+      }),
+      targetStatus === "SUBMITTED"
+        ? pushNotification({
+            recipientRole: "ACCOUNTANT",
+            title: `ترحيل ${stockEntry.stockEntryTypeName} — ${stockEntry.code}`,
+            message: `تم ترحيل ${stockEntry.stockEntryTypeName} بقيمة ${stockEntry.totalValue} ج.م وتحديث قيد المخزون الآلي`,
+            docType: "Stock Entry",
+            docCode: stockEntry.code,
+            href: "/stock?ws=stock",
+          })
+        : Promise.resolve(),
+    ]);
 
     return NextResponse.json({ stockEntry }, { status: 201 });
   } catch (err) {
