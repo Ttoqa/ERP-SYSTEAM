@@ -30,6 +30,8 @@ interface DynamicDocTypeFormProps {
   titleAr?: string;
   initialValues?: Record<string, any>;
   fieldAudit?: Record<string, FieldAuditEntry>;
+  /** Optional scoped Logs view rendered as an inline tab inside this document's own tab strip */
+  auditTabContent?: React.ReactNode;
   readOnly?: boolean;
   isExisting?: boolean;
   submitLabel?: string;
@@ -253,6 +255,7 @@ export function DynamicDocTypeForm({
   titleAr,
   initialValues,
   fieldAudit,
+  auditTabContent,
   readOnly = false,
   isExisting = false,
   submitLabel = "حفظ",
@@ -925,10 +928,10 @@ export function DynamicDocTypeForm({
 
       {/* Multi-Tab Form Card (Exact Frappe Tab Strip matching screenshot) */}
       <div className="nmu-card overflow-hidden bg-white">
-        {tabs.length > 1 && (
+        {(tabs.length > 1 || Boolean(auditTabContent)) && (
           <div className="flex flex-wrap items-center gap-1 px-4 pt-2.5 border-b border-[#E8ECF2] bg-[#FAFBFD]">
             {tabs.map((tab) => {
-              const isActive = tab.id === activeTab.id;
+              const isActive = activeTabId !== "__doc_audit_logs__" && tab.id === activeTab.id;
               const missingCnt = tabMissingCount[tab.id] || 0;
               return (
                 <button
@@ -954,10 +957,27 @@ export function DynamicDocTypeForm({
                 </button>
               );
             })}
+            {auditTabContent && (
+              <button
+                type="button"
+                onClick={() => setActiveTabId("__doc_audit_logs__")}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-bold border-b-2 transition-colors -mb-[1px] ${
+                  activeTabId === "__doc_audit_logs__"
+                    ? "border-[#931A23] text-[#931A23] bg-white rounded-t-[6px]"
+                    : "border-transparent text-[#0F2239] hover:text-[#931A23]"
+                }`}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>سجل التعديلات (Logs)</span>
+              </button>
+            )}
           </div>
         )}
 
-        {/* Active Tab Sections */}
+        {/* Active Tab Sections or Scoped Document Audit Logs */}
+        {activeTabId === "__doc_audit_logs__" && auditTabContent ? (
+          <div className="p-5">{auditTabContent}</div>
+        ) : (
         <div className="p-5 space-y-5">
           {activeTab.sections.map((sec, sIdx) => {
             if (!evaluateDependsOn(sec.dependsOn, values)) return null;
@@ -1052,6 +1072,7 @@ export function DynamicDocTypeForm({
             );
           })}
         </div>
+        )}
       </div>
     </form>
   );

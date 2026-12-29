@@ -397,6 +397,14 @@ export async function POST(req: Request) {
         },
         include: { itemGroup: true, defaultWarehouse: true },
       });
+      await logAudit({
+        docType: "Item",
+        docId: item.id,
+        docCode: item.itemCode,
+        action: "CREATED",
+        session,
+        details: `إضافة صنف جديد «${item.name}» (${item.itemCode}) — وحدة: ${item.uom} • السعر: ${item.standardRate} ج.م`,
+      });
       return NextResponse.json({ item }, { status: 201 });
     }
 
@@ -415,6 +423,14 @@ export async function POST(req: Request) {
           taxId: body.taxId || null,
           phone: body.phone || null,
         },
+      });
+      await logAudit({
+        docType: "Supplier",
+        docId: supplier.id,
+        docCode: supplier.code,
+        action: "CREATED",
+        session,
+        details: `إضافة مورد جديد «${supplier.name}» (${supplier.code})`,
       });
       return NextResponse.json({ supplier }, { status: 201 });
     }
@@ -644,6 +660,14 @@ export async function PATCH(req: Request) {
         sourceEmployeeId: existing.sourceEmployeeId,
         lines: existing.items,
       });
+      await logAudit({
+        docType: "Stock Entry",
+        docId: updated.id,
+        docCode: updated.code,
+        action: "SUBMITTED",
+        session,
+        details: `اعتماد وترحيل الإذن المخزني ${updated.code} (${ENTRY_TYPE_AR_MAP[updated.entryType] || updated.entryType})`,
+      });
       return NextResponse.json({ stockEntry: updated });
     }
 
@@ -676,6 +700,14 @@ export async function PATCH(req: Request) {
         reverse: true,
         lines: existing.items,
       });
+      await logAudit({
+        docType: "Stock Entry",
+        docId: updated.id,
+        docCode: updated.code,
+        action: "CANCELLED",
+        session,
+        details: `إلغاء الإذن المخزني ${updated.code} وعكس حركات المخزون تلقائياً`,
+      });
       return NextResponse.json({ stockEntry: updated });
     }
 
@@ -705,6 +737,14 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "يرجى إلغاء المستند المرحل أولاً قبل الحذف" }, { status: 400 });
     }
     await prisma.stockEntry.delete({ where: { id } });
+    await logAudit({
+      docType: "Stock Entry",
+      docId: existing.id,
+      docCode: existing.code,
+      action: "DELETED",
+      session,
+      details: `حذف مسودة الإذن المخزني ${existing.code}`,
+    });
     return NextResponse.json({ deleted: true });
   } catch (err) {
     console.error("Stock entry DELETE error:", err);

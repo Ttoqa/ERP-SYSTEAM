@@ -22,6 +22,8 @@ export async function GET(req: Request) {
     const moduleFilter = (searchParams.get("module") || "all").trim().toLowerCase();
     const actionFilter = (searchParams.get("action") || "").trim();
     const docTypeFilter = (searchParams.get("docType") || "").trim();
+    const docTypesParam = (searchParams.get("docTypes") || "").trim();
+    const docIdFilter = (searchParams.get("docId") || "").trim();
     const actorFilter = (searchParams.get("actor") || "").trim();
     const q = (searchParams.get("q") || "").trim().toLowerCase();
     const fromDate = (searchParams.get("fromDate") || "").trim();
@@ -32,7 +34,17 @@ export async function GET(req: Request) {
     // Build DB where clause for indexed/direct fields
     const where: Prisma.AuditLogWhereInput = {};
     if (actionFilter) where.action = actionFilter;
-    if (docTypeFilter) where.docType = docTypeFilter;
+    if (docTypesParam) {
+      const list = docTypesParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (list.length === 1) where.docType = list[0];
+      else if (list.length > 1) where.docType = { in: list };
+    } else if (docTypeFilter) {
+      where.docType = docTypeFilter;
+    }
+    if (docIdFilter) where.docId = docIdFilter;
     if (actorFilter) where.actorName = actorFilter;
 
     if (fromDate || toDate) {

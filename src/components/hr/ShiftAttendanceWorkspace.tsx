@@ -19,7 +19,6 @@ import {
   LayoutGrid,
   Timer,
   FileSpreadsheet,
-  History,
   Play,
   SlidersHorizontal,
   X,
@@ -44,7 +43,7 @@ import {
   PrintHeader,
 } from "@/components/UiPrimitives";
 import { ATTENDANCE_STATUS_LABELS, formatEGP } from "@/lib/format";
-import { AuditLogsViewer } from "@/components/AuditLogsViewer";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 
 type SubView =
   | "home"
@@ -66,8 +65,7 @@ type SubView =
   | "report-shift-attendance"
   | "report-hours-utilization"
   | "report-project-profitability"
-  | "report-holiday-work"
-  | "logs";
+  | "report-holiday-work";
 
 const SUBVIEW_LABELS: Record<SubView, string> = {
   home: "الرئيسية — الحضور والانصراف",
@@ -90,7 +88,25 @@ const SUBVIEW_LABELS: Record<SubView, string> = {
   "report-hours-utilization": "استخدام ساعات الموظف",
   "report-project-profitability": "ربحية المشروع",
   "report-holiday-work": "الموظفون يعملون في يوم العطلة",
-  logs: "سجل التعديلات (Logs)",
+};
+
+const SUBVIEW_LOG_CONFIG: Partial<Record<SubView, { docTypes: string | string[]; title: string }>> = {
+  "shift-type": { docTypes: "Shift Type", title: "سجل تعديلات أنواع الفترات (Logs)" },
+  "shift-assignment": { docTypes: "Shift Assignment", title: "سجل تخصيص الفترات (Logs)" },
+  "shift-schedule": { docTypes: "Shift Schedule", title: "سجل جداول الفترات (Logs)" },
+  "shift-schedule-assignment": { docTypes: "Shift Schedule Assignment", title: "سجل جدول تخصيص الفترة (Logs)" },
+  "shift-request": { docTypes: "Shift Request", title: "سجل طلبات تغيير الفترة (Logs)" },
+  "shift-assignment-tool": {
+    docTypes: ["Shift Assignment", "Shift Schedule Assignment", "Shift Request"],
+    title: "سجل أداة تخصيص الفترات (Logs)",
+  },
+  attendance: { docTypes: "Attendance", title: "سجل حركات وتعديلات الحضور (Logs)" },
+  "attendance-request": { docTypes: "Attendance Request", title: "سجل طلبات الحضور (Logs)" },
+  "employee-checkin": { docTypes: "Employee Checkin", title: "سجل بصمات الموظفين (Logs)" },
+  "employee-attendance-tool": { docTypes: "Attendance", title: "سجل التسجيل الجماعي للحضور (Logs)" },
+  "upload-attendance": { docTypes: "Upload Attendance", title: "سجل رفع ملفات الحضور (Logs)" },
+  timesheet: { docTypes: "Timesheet", title: "سجل ساعات العمل (Logs)" },
+  "report-holiday-work": { docTypes: "Holiday List", title: "سجل تعديلات العطلات الرسمية (Logs)" },
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -121,6 +137,7 @@ export function ShiftAttendanceWorkspace({
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [logRefreshKey, setLogRefreshKey] = useState(0);
 
   // Modals
   const [shiftTypeModal, setShiftTypeModal] = useState(false);
@@ -297,6 +314,7 @@ export function ShiftAttendanceWorkspace({
       }
       onNotify(successMsg || out.message || "تم تنفيذ الأمر بنجاح", "success");
       onSuccess?.();
+      setLogRefreshKey((k) => k + 1);
       loadData();
     } finally {
       setBusy(false);
@@ -316,6 +334,7 @@ export function ShiftAttendanceWorkspace({
     if (!res.ok) return onNotify(out.error || "خطأ", "danger");
     setAttModal(false);
     onNotify("تم تسجيل سجل الحضور بنجاح", "success");
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -332,6 +351,7 @@ export function ShiftAttendanceWorkspace({
     if (!res.ok) return onNotify(out.error || "خطأ", "danger");
     setCheckinModal(false);
     onNotify("تم تسجيل بصمة الموظف وتحديث الحضور", "success");
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -347,6 +367,7 @@ export function ShiftAttendanceWorkspace({
     if (!res.ok) return onNotify(out.error || "فشل الرفع", "danger");
     setUpFile(null);
     onNotify(out.message, "success");
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -493,29 +514,7 @@ export function ShiftAttendanceWorkspace({
             </div>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setView("logs")}
-          className={`mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-bold border transition-colors ${
-            view === "logs"
-              ? "bg-[#0F2239] text-white border-[#0F2239] shadow-sm"
-              : "bg-white text-[#0F2239] border-[#DCE2EB] hover:border-[#931A23]/50 hover:text-[#931A23]"
-          }`}
-        >
-          <History className="w-3.5 h-3.5" />
-          <span>سجل التعديلات (Logs)</span>
-        </button>
       </div>
-
-      {view === "logs" && (
-        <AuditLogsViewer
-          defaultModule="hr"
-          title="سجل التعديلات والنشاط — الحضور والانصراف والموارد البشرية"
-          subtitle="متابعة جميع التعديلات وسجلات الحضور والورديات أو التبديل لعرض كل أقسام المنظومة"
-          compact
-        />
-      )}
 
       {/* ===================================================================== */}
       {/* VIEW 0: EXACT WORKSPACE HOME (Chart + 5 Shortcuts + 4 Card Groups/17) */}
@@ -1745,6 +1744,14 @@ export function ShiftAttendanceWorkspace({
             </tbody>
           </table>
         </div>
+      )}
+
+      {SUBVIEW_LOG_CONFIG[view] && (
+        <ScopedTabLogs
+          docTypes={SUBVIEW_LOG_CONFIG[view]!.docTypes}
+          title={SUBVIEW_LOG_CONFIG[view]!.title}
+          refreshKey={logRefreshKey}
+        />
       )}
 
       {/* ===================================================================== */}

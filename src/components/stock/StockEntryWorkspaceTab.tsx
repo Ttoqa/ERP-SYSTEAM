@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { FieldLabel, PrintHeader, SectionHeader, StatusBadge } from "@/components/UiPrimitives";
 import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 import {
   formatEGP,
   ITEM_ATTRIBUTE_LABELS,
@@ -157,6 +158,7 @@ export function StockEntryWorkspaceTab({
   const [viewMode, setViewMode] = useState<ViewMode>(tabPreset.startInForm ? "form" : "list");
   const [formSubTab, setFormSubTab] = useState<FormSubTab>("details");
   const [submitting, setSubmitting] = useState(false);
+  const [logRefreshKey, setLogRefreshKey] = useState(0);
 
   // List filters
   const [filterType, setFilterType] = useState<string>(
@@ -802,6 +804,7 @@ export function StockEntryWorkspaceTab({
         : `تم ترحيل واعتماد ${out.stockEntry.stockEntryTypeName} رقم ${out.stockEntry.code} بنجاح`
     );
     await onReload();
+    setLogRefreshKey((k) => k + 1);
     setActiveDoc(out.stockEntry);
     setViewMode("print");
   }
@@ -840,6 +843,7 @@ export function StockEntryWorkspaceTab({
       }
     }
     await onReload();
+    setLogRefreshKey((k) => k + 1);
   }
 
   async function handleAutoConvert(action: "RECEIPT_TO_INVOICE" | "RECEIPT_TO_ASSETS", entry: any) {
@@ -857,6 +861,7 @@ export function StockEntryWorkspaceTab({
       }
       onNotify(out.message || "تم التحويل الآلي بنجاح", "success");
       await onReload();
+      setLogRefreshKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
@@ -1284,8 +1289,12 @@ export function StockEntryWorkspaceTab({
           docTitle={`${activeDoc.stockEntryTypeName || "إذن مخزني"} — ${activeDoc.code}`}
           amount={activeDoc.totalIncomingValue || activeDoc.totalValue || 0}
           href="/stock?ws=stock"
+          refreshKey={logRefreshKey}
           onNotify={onNotify}
-          onStatusChanged={onReload}
+          onStatusChanged={() => {
+            setLogRefreshKey((k) => k + 1);
+            onReload();
+          }}
         />
       </div>
     );
@@ -2993,6 +3002,12 @@ export function StockEntryWorkspaceTab({
           </tbody>
         </table>
       </div>
+
+      <ScopedTabLogs
+        docTypes="Stock Entry"
+        title="سجل حركات وتعديلات أذون المخازن (Logs)"
+        refreshKey={logRefreshKey}
+      />
     </div>
   );
 }

@@ -1,8 +1,47 @@
 import { NextResponse } from "next/server";
+import fs from "fs";
+import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
 import { logAudit } from "@/lib/audit";
+import type { DocTypeSchema, FieldAuditEntry } from "@/lib/doctypeSchemaTypes";
+
+let cachedDocTypeSchemas: Record<string, DocTypeSchema> | null = null;
+function getDocTypeFieldLabels(docType: string): Record<string, string> {
+  if (!cachedDocTypeSchemas) {
+    try {
+      const fp = path.join(process.cwd(), "src", "data", "doctypeSchemas.json");
+      cachedDocTypeSchemas = JSON.parse(fs.readFileSync(fp, "utf8")) as Record<string, DocTypeSchema>;
+    } catch {
+      cachedDocTypeSchemas = {};
+    }
+  }
+  const map: Record<string, string> = {};
+  const sc = cachedDocTypeSchemas[docType];
+  for (const f of sc?.f || []) {
+    if (["Tab Break", "Section Break", "Column Break"].includes(f.t)) continue;
+    if (f.l || f.le) map[f.n] = f.l || f.le || f.n;
+  }
+  return map;
+}
+
+function normAuditVal(v: unknown): string {
+  if (v === undefined || v === null) return "";
+  if (typeof v === "boolean") return v ? "نعم" : "لا";
+  if (Array.isArray(v)) {
+    const cleaned = v.map((row) => {
+      if (row && typeof row === "object") {
+        const clone = { ...(row as Record<string, unknown>) };
+        delete clone.__rowKey;
+        return clone;
+      }
+      return row;
+    });
+    return JSON.stringify(cleaned);
+  }
+  return String(v).trim();
+}
 
 interface RowItem {
   id: string;
@@ -834,7 +873,25 @@ export async function PATCH(req: Request) {
     if (!existing) return NextResponse.json({ error: "السجل غير موجود" }, { status: 404 });
 
     const dataObj: Record<string, unknown> =
-      body.data && typeof body.data === "object" ? body.data : {};
+      body.data && typeof body.data === "object" ? { ...(body.data as Record<string, unknown>) } : {};
+    delete dataObj.__fieldAudit;
+
+    let prevData: Record<string, unknown> = {};
+    let prevFieldAudit: Record<string, FieldAuditEntry> = {};
+    if (existing.dataJson) {
+      try {
+        const parsed = JSON.parse(existing.dataJson) as Record<string, unknown>;
+        if (parsed && typeof parsed === "object") {
+          if (parsed.__fieldAudit && typeof parsed.__fieldAudit === "object" && !Array.isArray(parsed.__fieldAudit)) {
+            prevFieldAudit = parsed.__fieldAudit as Record<string, FieldAuditEntry>;
+          }
+          prevData = { ...parsed };
+          delete prevData.__fieldAudit;
+        }
+      } catch {
+        prevData = {};
+      }
+    }
 
     const pickStr = (...keys: string[]) => {
       for (const k of keys) {
@@ -855,6 +912,42 @@ export async function PATCH(req: Request) {
       body.amount ?? dataObj.grand_total ?? dataObj.total_amount ?? dataObj.total ?? dataObj.amount ?? existing.amount
     );
 
+    const fieldLabels = getDocTypeFieldLabels(existing.docType);
+    const nextFieldAudit: Record<string, FieldAuditEntry> = { ...prevFieldAudit };
+    const changes: string[] = [];
+    const actorName = session?.fullName || "مستخدم النظام";
+    const actorRole = session?.role || undefined;
+    const nowIso = new Date().toISOString();
+
+    if (Object.keys(dataObj).length > 0) {
+      const allKeys = new Set([...Object.keys(prevData), ...Object.keys(dataObj)]);
+      for (const k of allKeys) {
+        if (k === "__fieldAudit") continue;
+        const oldVal = prevData[k];
+        const newVal = dataObj[k];
+        const a = normAuditVal(oldVal);
+        const b = normAuditVal(newVal);
+        if (a === b) continue;
+        const label = fieldLabels[k] || k;
+        if (Array.isArray(oldVal) || Array.isArray(newVal)) {
+          const oldLen = Array.isArray(oldVal) ? oldVal.length : 0;
+          const newLen = Array.isArray(newVal) ? newVal.length : 0;
+          changes.push(`${label}: (تم تحديث الصفوف: ${oldLen} ← ${newLen})`);
+          nextFieldAudit[k] = { by: actorName, role: actorRole, at: nowIso, oldVal: `${oldLen} صف`, newVal: `${newLen} صف`, label };
+        } else {
+          const oldDisp = a ? (a.length > 60 ? `${a.slice(0, 57)}...` : a) : "فارغ";
+          const newDisp = b ? (b.length > 60 ? `${b.slice(0, 57)}...` : b) : "فارغ";
+          changes.push(`${label}: (${oldDisp} ← ${newDisp})`);
+          nextFieldAudit[k] = { by: actorName, role: actorRole, at: nowIso, oldVal: a ? oldDisp : "", newVal: b ? newDisp : "", label };
+        }
+      }
+    }
+
+    const mergedDataJson =
+      Object.keys(dataObj).length > 0
+        ? JSON.stringify({ ...prevData, ...dataObj, __fieldAudit: nextFieldAudit })
+        : existing.dataJson;
+
     const record = await prisma.workspaceRecord.update({
       where: { id },
       data: {
@@ -864,7 +957,7 @@ export async function PATCH(req: Request) {
         refDate: updatedDate,
         amount: Number.isNaN(updatedAmount) ? existing.amount : updatedAmount,
         notes: pickStr("remarks", "description", "notes") || existing.notes,
-        dataJson: Object.keys(dataObj).length > 0 ? JSON.stringify(dataObj) : existing.dataJson,
+        dataJson: mergedDataJson,
       },
     });
 
@@ -874,7 +967,7 @@ export async function PATCH(req: Request) {
       docCode: existing.code,
       action: "UPDATED",
       session,
-      details: `تم تعديل السجل ${existing.code} (${updatedTitle})`,
+      details: changes.length > 0 ? changes.join("\n") : `تم تعديل السجل ${existing.code} (${updatedTitle})`,
     });
 
     return NextResponse.json({ record });

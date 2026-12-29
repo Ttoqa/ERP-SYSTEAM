@@ -36,6 +36,7 @@ import { ShiftAttendanceWorkspace } from "@/components/hr/ShiftAttendanceWorkspa
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 
 type HrWorkspaceId =
   | "hr"
@@ -264,6 +265,14 @@ function EmployeeProfileTabView({
         titleAr={`ملف الموظف — ${emp.fullName} (${emp.employeeCode})`}
         initialValues={initialValues}
         fieldAudit={emp.fieldAudit}
+        auditTabContent={
+          <ScopedTabLogs
+            docTypes="Employee"
+            docId={emp.id}
+            title={`سجل تعديلات الموظف — ${emp.fullName} (${emp.employeeCode})`}
+            refreshKey={activityRefreshKey}
+          />
+        }
         isExisting
         submitLabel="حفظ التعديلات"
         submitting={submitting}
@@ -539,6 +548,7 @@ function HrWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowCreate(null);
     notify(`تم إنشاء الإذن رقم ${out.permission.code}`);
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -557,6 +567,7 @@ function HrWorkspacesInner() {
           ? "تم الاعتماد الأول وإرسال الإذن للمعتمد الثاني"
           : "تم رفض الإذن"
     );
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -572,6 +583,7 @@ function HrWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowCreate(null);
     notify(`تم تقديم طلب الإجازة ${out.application.code}`);
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -583,6 +595,7 @@ function HrWorkspacesInner() {
     });
     if (!res.ok) return notify("تعذر تحديث حالة الإجازة", "danger");
     notify(status === "APPROVED" ? "تم اعتماد الإجازة" : "تم رفض طلب الإجازة");
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -599,6 +612,7 @@ function HrWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowCreate(null);
     notify("تم تسجيل الحضور اليدوي للموظف");
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -615,6 +629,7 @@ function HrWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowCreate(null);
     notify(`تم تسجيل الجزاء بمبلغ ${formatEGP(out.penalty.calculatedAmount)}`);
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -631,6 +646,7 @@ function HrWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowCreate(null);
     notify("تم إضافة السياسة المالية");
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -654,6 +670,7 @@ function HrWorkspacesInner() {
         ? `تم احتساب ${out.slips.length} قسيمة وترحيل القيد (${out.journalCode})`
         : `تم احتساب ${out.slips.length} قسيمة بنجاح`
     );
+    setActivityRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -828,6 +845,13 @@ function HrWorkspacesInner() {
               </tbody>
             </table>
           </div>
+
+          <ScopedTabLogs
+            docTypes="Employee"
+            title="سجل تعديلات وحركات الموظفين (Logs)"
+            refreshKey={activityRefreshKey}
+            onSelectDocId={openEmployeeById}
+          />
         </div>
       );
     }
@@ -909,6 +933,12 @@ function HrWorkspacesInner() {
               </tbody>
             </table>
           </div>
+
+          <ScopedTabLogs
+            docTypes={["Leave Application", "Leave Type", "Leave Allocation"]}
+            title="سجل حركات وتعديلات الإجازات (Logs)"
+            refreshKey={activityRefreshKey}
+          />
         </div>
       );
     }
@@ -974,6 +1004,12 @@ function HrWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes={["Employee Permission", "Permission Settings"]}
+            title="سجل حركات واعتمادات أذونات الحضور والانصراف (Logs)"
+            refreshKey={activityRefreshKey}
+          />
         </div>
       );
     }
@@ -1123,6 +1159,12 @@ function HrWorkspacesInner() {
               </tbody>
             </table>
           </div>
+
+          <ScopedTabLogs
+            docTypes={["Payroll Entry", "Salary Slip", "Salary Policy"]}
+            title="سجل حركات مسيّرات الرواتب والسياسات (Logs)"
+            refreshKey={activityRefreshKey}
+          />
         </div>
       );
     }
@@ -1157,6 +1199,12 @@ function HrWorkspacesInner() {
               {data.manualEntries.length === 0 ? <tr><td colSpan={4} className="py-7 text-center text-[#6B7787]">لا توجد إدخالات حضور يدوي حالياً.</td></tr> : data.manualEntries.map((m: any) => (<tr key={m.id}><td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{m.code}</td><td className="py-2.5 px-4 font-bold">{m.employee?.fullName}</td><td className="py-2.5 px-4 font-mono">{m.month}</td><td className="py-2.5 px-4">{m.actualAttendedDays} / {m.requiredWorkingDays} يوم</td></tr>))}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Manual Attendance Entry"
+            title="سجل إدخالات الحضور اليدوي (Logs)"
+            refreshKey={activityRefreshKey}
+          />
         </div>
       );
     }
@@ -1191,6 +1239,12 @@ function HrWorkspacesInner() {
               {data.penalties.length === 0 ? <tr><td colSpan={5} className="py-7 text-center text-[#6B7787]">لا توجد جزاءات مسجلة حالياً.</td></tr> : data.penalties.map((pen: any) => (<tr key={pen.id}><td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{pen.code}</td><td className="py-2.5 px-4 font-bold">{pen.employee?.fullName}</td><td className="py-2.5 px-4">{pen.penaltyType?.name}</td><td className="py-2.5 px-4 font-bold text-[#931A23]">{formatEGP(pen.calculatedAmount)}</td><td className="py-2.5 px-4"><StatusBadge tone={pen.isApplied ? "success" : "warning"}>{pen.isApplied ? "مطبّق" : "قيد التطبيق"}</StatusBadge></td></tr>))}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes={["Employee Penalty", "Penalty Type", "Penalty Settings"]}
+            title="سجل جزاءات الموظفين (Logs)"
+            refreshKey={activityRefreshKey}
+          />
         </div>
       );
     }
@@ -1267,7 +1321,6 @@ function HrWorkspacesInner() {
           onCloseTab={handleCloseTab}
           renderNativeTab={renderNativeTab}
           onNotify={notify}
-          onOpenEmployee={openEmployeeById}
         />
       )}
 

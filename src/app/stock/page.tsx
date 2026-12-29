@@ -44,6 +44,7 @@ import {
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { StockEntryWorkspaceTab } from "@/components/stock/StockEntryWorkspaceTab";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 
 type StockWsId = "buying" | "stock" | "assets";
 
@@ -94,6 +95,7 @@ function StockWorkspacesInner() {
   const [cardTo, setCardTo] = useState("2026-12-31");
   const [cardData, setCardData] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [logRefreshKey, setLogRefreshKey] = useState(0);
 
   const [custodyForm, setCustodyForm] = useState({
     fromEmployeeId: "",
@@ -192,6 +194,7 @@ function StockWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowInlineCreate(null);
     notify(`تم إضافة الصنف ${out.item.name}`);
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -208,6 +211,7 @@ function StockWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowInlineCreate(null);
     notify(`تم نقل العُهدة برقم ${out.transfer.code}`);
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -223,6 +227,7 @@ function StockWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowInlineCreate(null);
     notify(`تم إصدار أمر الشراء ${out.purchaseOrder.code}`);
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -238,6 +243,7 @@ function StockWorkspacesInner() {
     if (!res.ok) return notify(out.error || "خطأ", "danger");
     setShowInlineCreate(null);
     notify(`تم تسجيل الأصل ${out.asset.code}`);
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -252,6 +258,7 @@ function StockWorkspacesInner() {
       const out = await res.json();
       if (!res.ok) return notify(out.error || "تعذر تنفيذ العملية الآلية", "danger");
       notify(out.message || "تم التنفيذ الآلي بنجاح", "success");
+      setLogRefreshKey((k) => k + 1);
       loadData();
     } finally {
       setSubmitting(false);
@@ -416,6 +423,12 @@ function StockWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Item"
+            title="سجل تعديلات وحركات الأصناف (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -572,6 +585,12 @@ function StockWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Custody Transfer"
+            title="سجل محاضر نقل العُهد (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -645,6 +664,12 @@ function StockWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Purchase Order"
+            title="سجل حركات وتعديلات أوامر الشراء (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -707,6 +732,12 @@ function StockWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Asset"
+            title="سجل حركات وتعديلات الأصول الثابتة والإهلاك (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }

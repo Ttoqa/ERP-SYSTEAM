@@ -18,7 +18,6 @@ import {
   Layers,
   ChevronDown,
   ChevronLeft,
-  History,
   Home,
 } from "lucide-react";
 import { NMU_WORKSPACES, type WorkspaceGroup } from "@/lib/workspaces";
@@ -77,30 +76,6 @@ export function ErpSidebar({
         >
           <Home className="w-4 h-4 text-[#6B7787] shrink-0" />
           <span>الصفحة الرئيسية</span>
-        </Link>
-
-        <Link
-          href="/audit-logs"
-          onClick={onNavigate}
-          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[6px] text-[12.5px] transition-colors ${
-            pathname === "/audit-logs" || activeWorkspaceId === "audit-logs"
-              ? "bg-[#FFF5F6] text-[#931A23] font-extrabold border-r-[3px] border-[#931A23]"
-              : "text-[#0F2239] font-semibold hover:bg-[#F8F9FC]"
-          }`}
-        >
-          <span className="flex items-center gap-2.5 min-w-0">
-            <History
-              className={`w-4 h-4 shrink-0 ${
-                pathname === "/audit-logs" || activeWorkspaceId === "audit-logs"
-                  ? "text-[#931A23]"
-                  : "text-[#931A23]/80"
-              }`}
-            />
-            <span className="truncate">سجل التعديلات (Logs)</span>
-          </span>
-          <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-[#0F2239]/10 text-[#0F2239] shrink-0">
-            الكل
-          </span>
         </Link>
 
         <div className="my-1.5 border-t border-[#E8ECF2]" />

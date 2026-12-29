@@ -39,6 +39,7 @@ import {
 import { formatEGP, ACCOUNT_ROOT_LABELS, ETA_STATUS_LABELS } from "@/lib/format";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 
 type AccWsId = "accounting" | "payables" | "receivables" | "financial-reports" | "eg-compliance";
 
@@ -92,6 +93,7 @@ function AccountingWorkspacesInner() {
   const [whtNotice, setWhtNotice] = useState<any>(null);
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [logRefreshKey, setLogRefreshKey] = useState(0);
 
   useEffect(() => {
     setOpenTabs([]);
@@ -158,6 +160,7 @@ function AccountingWorkspacesInner() {
     if (!res.ok) return notify(out.error || "تعذر تنفيذ العملية", "danger");
     setShowCreate(null);
     notify(successMsg);
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -172,6 +175,7 @@ function AccountingWorkspacesInner() {
     setSubmitting(false);
     if (!res.ok) return notify(out.error || "تعذر إصدار سند الصرف", "danger");
     notify(out.message || "تم السداد وترحيل قيد الصرف بنجاح");
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -183,6 +187,7 @@ function AccountingWorkspacesInner() {
     });
     if (!res.ok) return notify("تعذر تحديث حالة ETA", "danger");
     notify(`تم تحديث حالة الفاتورة إلى: ${ETA_STATUS_LABELS[etaStatus] || etaStatus}`);
+    setLogRefreshKey((k) => k + 1);
     loadData();
   }
 
@@ -327,6 +332,12 @@ function AccountingWorkspacesInner() {
               </tbody>
             </table>
           </div>
+
+          <ScopedTabLogs
+            docTypes="Account"
+            title="سجل تعديلات وحركات الشجرة المحاسبية (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -387,6 +398,12 @@ function AccountingWorkspacesInner() {
               </div>
             ))
           )}
+
+          <ScopedTabLogs
+            docTypes="Journal Entry"
+            title="سجل حركات وتعديلات القيود اليومية (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -427,6 +444,12 @@ function AccountingWorkspacesInner() {
               </div>
             ))
           )}
+
+          <ScopedTabLogs
+            docTypes="Payment Entry"
+            title="سجل حركات سندات القبض والصرف (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -483,6 +506,12 @@ function AccountingWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Budget"
+            title="سجل تعديلات وحركات الموازنات (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -577,6 +606,12 @@ function AccountingWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Purchase Invoice"
+            title="سجل حركات وتعديلات فواتير المشتريات (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }
@@ -633,6 +668,12 @@ function AccountingWorkspacesInner() {
               )}
             </tbody>
           </table>
+
+          <ScopedTabLogs
+            docTypes="Sales Invoice"
+            title="سجل حركات وتعديلات فواتير المبيعات و ETA (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }

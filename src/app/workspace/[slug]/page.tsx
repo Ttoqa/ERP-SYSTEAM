@@ -18,7 +18,7 @@ import { KpiCard, SectionHeader, StatusBadge, FieldLabel, Toast } from "@/compon
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
 import { NMU_WORKSPACES } from "@/lib/workspaces";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
-import { AuditLogsViewer } from "@/components/AuditLogsViewer";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 
 type AdminSlug = "quality" | "support" | "users" | "tools" | "build";
 
@@ -74,6 +74,7 @@ export default function AdminWorkspacePage() {
   const [scopeWarehouses, setScopeWarehouses] = useState<string[]>([]);
   const [settingsForm, setSettingsForm] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [logRefreshKey, setLogRefreshKey] = useState(0);
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
 
   useEffect(() => {
@@ -133,6 +134,7 @@ export default function AdminWorkspacePage() {
     setShowCreateUser(false);
     setUserForm({ fullName: "", email: "", password: "", role: "EMPLOYEE" });
     notify(`تم إنشاء المستخدم ${out.user.email}`);
+    setLogRefreshKey((k) => k + 1);
     loadSystem();
   }
 
@@ -155,6 +157,7 @@ export default function AdminWorkspacePage() {
     if (!res.ok) return notify("تعذر تحديث صلاحيات ونطاق المستخدم", "danger");
     setEditingScopeUser(null);
     notify("تم تحديث صلاحيات الدور ونطاق الكليات والمخازن بنجاح");
+    setLogRefreshKey((k) => k + 1);
     loadSystem();
   }
 
@@ -166,6 +169,7 @@ export default function AdminWorkspacePage() {
     });
     if (!res.ok) return notify("تعذر تحديث حالة الحساب", "danger");
     notify(isActive ? "تم تفعيل الحساب" : "تم إيقاف الحساب");
+    setLogRefreshKey((k) => k + 1);
     loadSystem();
   }
 
@@ -180,6 +184,7 @@ export default function AdminWorkspacePage() {
     setSaving(false);
     if (!res.ok) return notify("تعذر حفظ الإعدادات", "danger");
     notify("تم حفظ إعدادات النظام بنجاح");
+    setLogRefreshKey((k) => k + 1);
     loadSystem();
   }
 
@@ -323,11 +328,10 @@ export default function AdminWorkspacePage() {
           </table>
 
           <div className="pt-4 border-t border-[#E8ECF2]">
-            <AuditLogsViewer
-              defaultModule="all"
-              title="سجل التدقيق والنشاط لجميع أقسام المنظومة (System Audit Trail)"
-              subtitle="يعرض كل التعديلات في المستخدمين والموارد البشرية والرواتب والمحاسبة والمخازن والمشتريات والأصول"
-              compact
+            <ScopedTabLogs
+              docTypes="User"
+              title="سجل حركات وتعديلات المستخدمين (Logs)"
+              refreshKey={logRefreshKey}
             />
           </div>
         </div>
@@ -366,19 +370,26 @@ export default function AdminWorkspacePage() {
     // 3. إعدادات النظام (Support Settings / System Settings)
     if (tab.linkTo.includes("Settings") && settingsForm) {
       return (
-        <div className="nmu-card p-6">
-          <SectionHeader title={`إعدادات الجامعة والنظام (${tab.label})`} icon={Wrench} />
-          <form onSubmit={handleSaveSettings} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FieldLabel label="اسم الجهة بالعربية"><input value={settingsForm.companyName || ""} onChange={(e) => setSettingsForm({ ...settingsForm, companyName: e.target.value })} className="nmu-input" /></FieldLabel>
-              <FieldLabel label="رقم التسجيل الضريبي (ETA Tax ID)"><input value={settingsForm.etaTaxId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, etaTaxId: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
-              <FieldLabel label="الحد الشهري لأذونات الحضور والانصراف"><input type="number" value={settingsForm.maxPermissionsPerMonth ?? 2} onChange={(e) => setSettingsForm({ ...settingsForm, maxPermissionsPerMonth: e.target.value })} className="nmu-input" /></FieldLabel>
-              <FieldLabel label="المعتمد الثاني للأذونات"><input value={settingsForm.permissionSecondApprover || ""} onChange={(e) => setSettingsForm({ ...settingsForm, permissionSecondApprover: e.target.value })} className="nmu-input" /></FieldLabel>
-              <FieldLabel label="الحد الأقصى لأيام الجزاءات شهرياً"><input type="number" value={settingsForm.maxPenaltyDaysPerMonth ?? 5} onChange={(e) => setSettingsForm({ ...settingsForm, maxPenaltyDaysPerMonth: e.target.value })} className="nmu-input" /></FieldLabel>
-              <FieldLabel label="الحد الأقصى لقيمة الجزاءات شهرياً (EGP)"><input type="number" value={settingsForm.maxPenaltyAmountPerMonth ?? 5000} onChange={(e) => setSettingsForm({ ...settingsForm, maxPenaltyAmountPerMonth: e.target.value })} className="nmu-input" /></FieldLabel>
-            </div>
-            <div className="flex justify-end"><button type="submit" disabled={saving} className="nmu-btn-primary"><Save className="w-4 h-4" /><span>{saving ? "جاري الحفظ..." : "حفظ الإعدادات"}</span></button></div>
-          </form>
+        <div className="space-y-4">
+          <div className="nmu-card p-6">
+            <SectionHeader title={`إعدادات الجامعة والنظام (${tab.label})`} icon={Wrench} />
+            <form onSubmit={handleSaveSettings} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <FieldLabel label="اسم الجهة بالعربية"><input value={settingsForm.companyName || ""} onChange={(e) => setSettingsForm({ ...settingsForm, companyName: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="رقم التسجيل الضريبي (ETA Tax ID)"><input value={settingsForm.etaTaxId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, etaTaxId: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
+                <FieldLabel label="الحد الشهري لأذونات الحضور والانصراف"><input type="number" value={settingsForm.maxPermissionsPerMonth ?? 2} onChange={(e) => setSettingsForm({ ...settingsForm, maxPermissionsPerMonth: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="المعتمد الثاني للأذونات"><input value={settingsForm.permissionSecondApprover || ""} onChange={(e) => setSettingsForm({ ...settingsForm, permissionSecondApprover: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="الحد الأقصى لأيام الجزاءات شهرياً"><input type="number" value={settingsForm.maxPenaltyDaysPerMonth ?? 5} onChange={(e) => setSettingsForm({ ...settingsForm, maxPenaltyDaysPerMonth: e.target.value })} className="nmu-input" /></FieldLabel>
+                <FieldLabel label="الحد الأقصى لقيمة الجزاءات شهرياً (EGP)"><input type="number" value={settingsForm.maxPenaltyAmountPerMonth ?? 5000} onChange={(e) => setSettingsForm({ ...settingsForm, maxPenaltyAmountPerMonth: e.target.value })} className="nmu-input" /></FieldLabel>
+              </div>
+              <div className="flex justify-end"><button type="submit" disabled={saving} className="nmu-btn-primary"><Save className="w-4 h-4" /><span>{saving ? "جاري الحفظ..." : "حفظ الإعدادات"}</span></button></div>
+            </form>
+          </div>
+          <ScopedTabLogs
+            docTypes="CompanySettings"
+            title="سجل تعديلات إعدادات النظام (Logs)"
+            refreshKey={logRefreshKey}
+          />
         </div>
       );
     }

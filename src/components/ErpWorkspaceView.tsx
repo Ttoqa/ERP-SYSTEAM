@@ -9,7 +9,6 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FolderOpen,
-  History,
   LayoutGrid,
   ListChecks,
   Plus,
@@ -30,8 +29,29 @@ import { StatusBadge } from "@/components/UiPrimitives";
 import { formatEGP } from "@/lib/format";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
-import { AuditLogsViewer } from "@/components/AuditLogsViewer";
-import { workspaceToAuditModule } from "@/lib/auditMeta";
+import { ScopedTabLogs } from "@/components/ScopedTabLogs";
+import type { FieldAuditEntry } from "@/lib/doctypeSchemaTypes";
+
+function parseRecordJsonWithAudit(dataJson?: string | null): {
+  values: Record<string, unknown>;
+  fieldAudit?: Record<string, FieldAuditEntry>;
+} {
+  if (!dataJson) return { values: {} };
+  try {
+    const parsed = JSON.parse(dataJson) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object") return { values: {} };
+    const values = { ...parsed };
+    const rawAudit = values.__fieldAudit;
+    delete values.__fieldAudit;
+    const fieldAudit =
+      rawAudit && typeof rawAudit === "object" && !Array.isArray(rawAudit)
+        ? (rawAudit as Record<string, FieldAuditEntry>)
+        : undefined;
+    return { values, fieldAudit };
+  } catch {
+    return { values: {} };
+  }
+}
 
 export interface ErpOpenTab {
   id: string;
@@ -68,8 +88,6 @@ interface ErpWorkspaceViewProps {
   /** Optional rich native screen renderer for an open Tab; return null to fall back to the universal live Prisma/SQLite tab */
   renderNativeTab?: (tab: ErpOpenTab, closeThisTab: () => void) => React.ReactNode | null;
   onNotify?: (msg: string, tone?: "navy" | "success" | "danger") => void;
-  /** Optional handler to open an Employee directly in their own tab when clicked inside Logs */
-  onOpenEmployee?: (empId: string) => void;
 }
 
 /**
@@ -90,7 +108,6 @@ export function ErpWorkspaceView({
   chartSlot,
   renderNativeTab,
   onNotify,
-  onOpenEmployee,
 }: ErpWorkspaceViewProps) {
   const entry = WORKSPACE_CATALOG[workspaceId];
   const activeTab = openTabs.find((t) => t.id === activeTabId) || null;
@@ -106,15 +123,15 @@ export function ErpWorkspaceView({
   const [duplicateSeed, setDuplicateSeed] = useState<Record<string, unknown> | null>(null);
   const [inspectRecord, setInspectRecord] = useState<RecordRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [logsRefreshKey, setLogsRefreshKey] = useState(0);
 
-  // Determine if the active tab has a rich native view or built-in Audit Logs view
-  const isAuditLogsTab = activeTab?.linkTo === "__AUDIT_LOGS__";
+  // Determine if the active tab has a rich native view
   const nativeContent =
-    activeTab && !isAuditLogsTab && renderNativeTab
+    activeTab && renderNativeTab
       ? renderNativeTab(activeTab, () => onCloseTab(activeTab.id))
       : null;
 
-  const needsUniversalFetch = Boolean(activeTab && !isAuditLogsTab && nativeContent === null);
+  const needsUniversalFetch = Boolean(activeTab && nativeContent === null);
 
   const fetchUniversalRecords = useCallback(
     async (docType: string) => {
@@ -180,6 +197,7 @@ export function ErpWorkspaceView({
       setShowAddForm(false);
       setEditingRecord(null);
       setDuplicateSeed(null);
+      setLogsRefreshKey((k) => k + 1);
       onNotify?.(
         isEdit
           ? `تم تحديث السجل ${editingRecord!.code} بنجاح`
@@ -196,6 +214,7 @@ export function ErpWorkspaceView({
     if (!activeTab) return;
     const res = await fetch(`/api/workspace-records?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) {
+      setLogsRefreshKey((k) => k + 1);
       onNotify?.("تم حذف السجل بنجاح", "success");
       fetchUniversalRecords(activeTab.linkTo);
     }
@@ -450,41 +469,11 @@ export function ErpWorkspaceView({
             </div>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() =>
-            onOpenTab({
-              id: `__AUDIT_LOGS__::${workspaceId}`,
-              label: `سجل التعديلات (${entry.labelAr})`,
-              linkTo: "__AUDIT_LOGS__",
-              type: "Report",
-            })
-          }
-          className={`mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-bold border transition-colors ${
-            activeTabId === `__AUDIT_LOGS__::${workspaceId}`
-              ? "bg-[#0F2239] text-white border-[#0F2239] shadow-sm"
-              : "bg-white text-[#0F2239] border-[#DCE2EB] hover:border-[#931A23]/50 hover:text-[#931A23]"
-          }`}
-          title="عرض سجل التعديلات والنشاط لهذا القسم ولكافة أقسام المنظومة"
-        >
-          <History className="w-3.5 h-3.5" />
-          <span>سجل التعديلات (Logs)</span>
-        </button>
       </div>
 
       {/* TAB 0: EXACT INTLAQ ERP WORKSPACE LANDING ORDER */}
       {!activeTab ? (
         <div className="space-y-5">{entry.blockOrder.map((b) => renderBlock(b))}</div>
-      ) : isAuditLogsTab ? (
-        /* BUILT-IN MODULE + ALL-MODULES AUDIT LOGS TAB */
-        <AuditLogsViewer
-          defaultModule={workspaceToAuditModule(workspaceId)}
-          title={`سجل التعديلات والنشاط — ${entry.labelAr}`}
-          subtitle="يمكنك استعراض سجلات هذا القسم أو التبديل لعرض كافة الأقسام الأخرى من الأعلى"
-          compact
-          onOpenEmployee={onOpenEmployee}
-        />
       ) : nativeContent !== null ? (
         /* RICH NATIVE MODULE TAB */
         <div>{nativeContent}</div>
@@ -546,80 +535,100 @@ export function ErpWorkspaceView({
             />
           </div>
 
-          {(showAddForm || editingRecord) && !readOnlyCore && (
-            <div className="print:hidden space-y-4">
-              <DynamicDocTypeForm
-                docType={activeTab.linkTo}
-                titleAr={
-                  editingRecord
-                    ? `تعديل ${activeTab.label} — ${editingRecord.code}`
-                    : duplicateSeed
-                      ? `نسخ ${activeTab.label}`
-                      : activeTab.label
-                }
-                initialValues={
-                  editingRecord?.dataJson
-                    ? (() => {
-                        try {
-                          return JSON.parse(editingRecord.dataJson || "{}");
-                        } catch {
-                          return {};
-                        }
-                      })()
-                    : duplicateSeed || undefined
-                }
-                submitLabel={editingRecord ? "حفظ التعديلات" : "حفظ"}
-                submitting={saving}
-                onSubmit={handleCreateUniversalRecord}
-                onCancel={() => {
-                  setShowAddForm(false);
-                  setEditingRecord(null);
-                  setDuplicateSeed(null);
-                }}
-              />
-              {editingRecord && (
+          {(showAddForm || editingRecord) && !readOnlyCore && (() => {
+            const parsedEdit = editingRecord ? parseRecordJsonWithAudit(editingRecord.dataJson) : null;
+            return (
+              <div className="print:hidden space-y-4">
+                <DynamicDocTypeForm
+                  key={editingRecord ? `edit-${editingRecord.id}-${logsRefreshKey}` : "new"}
+                  docType={activeTab.linkTo}
+                  titleAr={
+                    editingRecord
+                      ? `تعديل ${activeTab.label} — ${editingRecord.code}`
+                      : duplicateSeed
+                        ? `نسخ ${activeTab.label}`
+                        : activeTab.label
+                  }
+                  initialValues={parsedEdit ? parsedEdit.values : duplicateSeed || undefined}
+                  fieldAudit={parsedEdit?.fieldAudit}
+                  isExisting={Boolean(editingRecord)}
+                  auditTabContent={
+                    editingRecord ? (
+                      <ScopedTabLogs
+                        docTypes={activeTab.linkTo}
+                        docId={editingRecord.id}
+                        title={`سجل تعديلات ${editingRecord.code}`}
+                        refreshKey={logsRefreshKey}
+                      />
+                    ) : undefined
+                  }
+                  submitLabel={editingRecord ? "حفظ التعديلات" : "حفظ"}
+                  submitting={saving}
+                  onSubmit={handleCreateUniversalRecord}
+                  onCancel={() => {
+                    setShowAddForm(false);
+                    setEditingRecord(null);
+                    setDuplicateSeed(null);
+                  }}
+                />
+                {editingRecord && (
+                  <DocumentActivityPanel
+                    docType={activeTab.linkTo}
+                    docId={editingRecord.id}
+                    docCode={editingRecord.code}
+                    docTitle={editingRecord.title}
+                    amount={editingRecord.amount ?? 0}
+                    refreshKey={logsRefreshKey}
+                    onNotify={onNotify}
+                    onStatusChanged={() => {
+                      setLogsRefreshKey((k) => k + 1);
+                      fetchUniversalRecords(activeTab.linkTo);
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })()}
+
+          {inspectRecord && !editingRecord && (() => {
+            const parsedInspect = parseRecordJsonWithAudit(inspectRecord.dataJson);
+            return (
+              <div className="print:hidden space-y-4">
+                {inspectRecord.dataJson && (
+                  <DynamicDocTypeForm
+                    docType={activeTab.linkTo}
+                    titleAr={`${activeTab.label} — ${inspectRecord.code}`}
+                    initialValues={parsedInspect.values}
+                    fieldAudit={parsedInspect.fieldAudit}
+                    auditTabContent={
+                      <ScopedTabLogs
+                        docTypes={activeTab.linkTo}
+                        docId={inspectRecord.id}
+                        title={`سجل تعديلات ${inspectRecord.code}`}
+                        refreshKey={logsRefreshKey}
+                      />
+                    }
+                    readOnly
+                    onSubmit={() => {}}
+                    onCancel={() => setInspectRecord(null)}
+                  />
+                )}
                 <DocumentActivityPanel
                   docType={activeTab.linkTo}
-                  docId={editingRecord.id}
-                  docCode={editingRecord.code}
-                  docTitle={editingRecord.title}
-                  amount={editingRecord.amount ?? 0}
+                  docId={inspectRecord.id}
+                  docCode={inspectRecord.code}
+                  docTitle={inspectRecord.title}
+                  amount={inspectRecord.amount ?? 0}
+                  refreshKey={logsRefreshKey}
                   onNotify={onNotify}
-                  onStatusChanged={() => fetchUniversalRecords(activeTab.linkTo)}
+                  onStatusChanged={() => {
+                    setLogsRefreshKey((k) => k + 1);
+                    fetchUniversalRecords(activeTab.linkTo);
+                  }}
                 />
-              )}
-            </div>
-          )}
-
-          {inspectRecord && !editingRecord && (
-            <div className="print:hidden space-y-4">
-              {inspectRecord.dataJson && (
-                <DynamicDocTypeForm
-                  docType={activeTab.linkTo}
-                  titleAr={`${activeTab.label} — ${inspectRecord.code}`}
-                  initialValues={(() => {
-                    try {
-                      return JSON.parse(inspectRecord.dataJson || "{}");
-                    } catch {
-                      return {};
-                    }
-                  })()}
-                  readOnly
-                  onSubmit={() => {}}
-                  onCancel={() => setInspectRecord(null)}
-                />
-              )}
-              <DocumentActivityPanel
-                docType={activeTab.linkTo}
-                docId={inspectRecord.id}
-                docCode={inspectRecord.code}
-                docTitle={inspectRecord.title}
-                amount={inspectRecord.amount ?? 0}
-                onNotify={onNotify}
-                onStatusChanged={() => fetchUniversalRecords(activeTab.linkTo)}
-              />
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           <div className="overflow-x-auto border border-[#E8ECF2] rounded-[8px]">
             <table className="w-full text-[12px]">
@@ -735,6 +744,14 @@ export function ErpWorkspaceView({
               </tbody>
             </table>
           </div>
+
+          {!isReport && (
+            <ScopedTabLogs
+              docTypes={activeTab.linkTo}
+              title={`سجل تعديلات وحركات «${activeTab.label}»`}
+              refreshKey={logsRefreshKey}
+            />
+          )}
         </div>
       )}
     </div>

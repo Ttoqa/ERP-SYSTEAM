@@ -18,19 +18,11 @@ import {
   UserCog,
   Wrench,
   Layers,
-  History,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { NmuShell } from "@/components/NmuShell";
 import { NMU_WORKSPACES, type WorkspaceGroup } from "@/lib/workspaces";
 import { formatEGP } from "@/lib/format";
-import {
-  AUDIT_ACTION_LABELS,
-  AUDIT_MODULE_MAP,
-  DOCTYPE_AR_LABELS,
-  classifyDocTypeModule,
-  getAuditRecordHref,
-} from "@/lib/auditMeta";
 
 export const dynamic = "force-dynamic";
 
@@ -64,16 +56,6 @@ export default async function HomePage() {
     totalSalesInvoices: 0,
     totalRevenue: 0,
   };
-  let recentLogs: Array<{
-    id: string;
-    docType: string;
-    docId: string;
-    docCode: string | null;
-    action: string;
-    actorName: string;
-    details: string | null;
-    createdAt: Date;
-  }> = [];
 
   try {
     const [
@@ -88,7 +70,6 @@ export default async function HomePage() {
       pinvs,
       sinvs,
       gls,
-      latestAudits,
     ] = await Promise.all([
       prisma.employee.count({ where: { status: "ACTIVE" } }),
       prisma.employeePermission.count({
@@ -106,12 +87,7 @@ export default async function HomePage() {
         where: { isCancelled: false },
         include: { account: { select: { rootType: true } } },
       }),
-      prisma.auditLog.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 8,
-      }),
     ]);
-    recentLogs = latestAudits;
 
     stats = {
       employeeCount,
@@ -350,104 +326,7 @@ export default async function HomePage() {
           </div>
         </div>
 
-        {/* 3. Live Recent Audit Logs across ALL Modules */}
-        <div className="nmu-card overflow-hidden">
-          <div className="px-6 py-4 border-b border-[#E8ECF2] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-[8px] bg-[#931A23]/10 text-[#931A23] flex items-center justify-center">
-                <History className="w-4.5 h-4.5" />
-              </div>
-              <div>
-                <h2 className="text-[16px] font-extrabold text-[#0F2239]">
-                  آخر التعديلات والنشاط في مختلف الأقسام (Audit Logs)
-                </h2>
-                <p className="text-[11.5px] text-[#6B7787]">
-                  تتبع فوري للتعديلات في الموارد البشرية، الرواتب، المحاسبة، المشتريات، المخازن، الأصول، والمستخدمين
-                </p>
-              </div>
-            </div>
-            <Link href="/audit-logs" className="nmu-btn-primary py-1.5 px-3.5 text-[12px]">
-              <History className="w-3.5 h-3.5" />
-              <span>عرض كل السجلات (Logs)</span>
-            </Link>
-          </div>
-
-          {recentLogs.length === 0 ? (
-            <div className="p-6 text-center text-[12.5px] text-[#6B7787]">
-              لا توجد سجلات نشاط مسجلة بعد — ستظهر هنا كل عمليات الإنشاء والتعديل والاعتماد تلقائياً.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12px]">
-                <thead>
-                  <tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]">
-                    <th className="text-right py-2.5 px-4 font-bold">الوقت</th>
-                    <th className="text-right py-2.5 px-4 font-bold">القسم</th>
-                    <th className="text-right py-2.5 px-4 font-bold">المستند</th>
-                    <th className="text-right py-2.5 px-4 font-bold">العملية</th>
-                    <th className="text-right py-2.5 px-4 font-bold">المستخدم</th>
-                    <th className="text-right py-2.5 px-4 font-bold">التفاصيل</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E8ECF2]">
-                  {recentLogs.map((log) => {
-                    const mod = classifyDocTypeModule(log.docType);
-                    const modInfo = AUDIT_MODULE_MAP[mod];
-                    const href = getAuditRecordHref(log.docType, log.docId);
-                    return (
-                      <tr key={log.id} className="hover:bg-[#FAFBFD] align-top">
-                        <td className="py-2 px-4 whitespace-nowrap font-mono text-[11px] text-[#6B7787]">
-                          {new Date(log.createdAt).toLocaleString("ar-EG", {
-                            month: "short",
-                            day: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </td>
-                        <td className="py-2 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-bold border ${modInfo.bgClass} ${modInfo.textClass} ${modInfo.borderClass}`}
-                          >
-                            {modInfo.labelAr}
-                          </span>
-                        </td>
-                        <td className="py-2 px-4 whitespace-nowrap">
-                          <span className="font-bold text-[#0F2239]">
-                            {DOCTYPE_AR_LABELS[log.docType] || log.docType}
-                          </span>
-                          {log.docCode && (
-                            <div className="font-mono text-[11px] text-[#931A23]">
-                              {href ? (
-                                <Link href={href} className="hover:underline">
-                                  {log.docCode}
-                                </Link>
-                              ) : (
-                                log.docCode
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-2 px-4 whitespace-nowrap font-semibold text-[#0F2239]">
-                          {AUDIT_ACTION_LABELS[log.action] || log.action}
-                        </td>
-                        <td className="py-2 px-4 whitespace-nowrap font-bold text-[#334155]">
-                          {log.actorName}
-                        </td>
-                        <td className="py-2 px-4 text-[#556171] max-w-[340px]">
-                          <p className="whitespace-pre-line line-clamp-2 text-[11.5px]">
-                            {log.details || "—"}
-                          </p>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* 4. Exact 12-Section / 26-Workspace Directory matching erp.nmu.edu.eg */}
+        {/* 3. Exact 12-Section / 26-Workspace Directory matching erp.nmu.edu.eg */}
         <div className="nmu-card mt-8 overflow-hidden">
           <div className="px-6 py-5 border-b border-[#E8ECF2] flex flex-wrap items-center justify-between gap-3">
             <div>

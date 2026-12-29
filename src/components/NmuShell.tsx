@@ -7,7 +7,6 @@ import {
   Phone,
   Mail,
   Clock,
-  History,
   LogOut,
   LogIn,
   ShieldCheck,
@@ -117,19 +116,6 @@ export function NmuShell({
               </button>
             )}
 
-            <Link
-              href="/audit-logs"
-              title="سجل التعديلات والنشاط في جميع الأقسام"
-              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-[6px] border text-[12px] font-bold transition-colors ${
-                pathname === "/audit-logs"
-                  ? "bg-[#FFF5F6] border-[#931A23]/40 text-[#931A23]"
-                  : "border-[#DCE2EB] text-[#0F2239] hover:border-[#931A23]/40 hover:text-[#931A23]"
-              }`}
-            >
-              <History className="w-4 h-4 shrink-0" />
-              <span className="hidden md:inline">السجلات (Logs)</span>
-            </Link>
-
             <NotificationBell />
 
             {user ? (
@@ -231,9 +217,6 @@ export function NmuShell({
               </Link>
               <Link href="/workspace/users" className="hover:text-white transition-colors">
                 المستخدمين
-              </Link>
-              <Link href="/audit-logs" className="hover:text-white transition-colors">
-                سجل التعديلات (Logs)
               </Link>
             </div>
           </div>
