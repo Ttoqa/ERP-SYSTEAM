@@ -180,6 +180,7 @@ model Employee {
   insuranceDate         String?
   healthInsuranceNo     String?
   leaveApprover         String?
+  extraFieldsJson       String?
   createdAt             DateTime                @default(now())
   updatedAt             DateTime                @updatedAt
   checkins              EmployeeCheckin[]
@@ -536,6 +537,7 @@ model Item {
   etaItemCode          String?
   gpcCode              String?
   description          String?
+  extraFieldsJson      String?
   createdAt            DateTime              @default(now())
   materialRequestItems MaterialRequestItem[]
   purchaseOrderItems   PurchaseOrderItem[]
@@ -558,6 +560,7 @@ model Supplier {
   email              String?
   address            String?
   withholdingTaxRate Float             @default(1) // 1% supply, 3% services/contracting (Form 41)
+  extraFieldsJson    String?
   purchaseOrders     PurchaseOrder[]
   stockEntries       StockEntry[]
   purchaseInvoices   PurchaseInvoice[]
@@ -573,6 +576,7 @@ model MaterialRequest {
   requiredDate    String
   status          String                @default("PENDING") // DRAFT, PENDING, APPROVED, ORDERED, ISSUED, CANCELLED
   remarks         String?
+  extraFieldsJson String?
   createdAt       DateTime              @default(now())
   items           MaterialRequestItem[]
 }
@@ -604,6 +608,7 @@ model PurchaseOrder {
   taxAmount         Float               @default(0)
   totalAmount       Float               @default(0)
   remarks           String?
+  extraFieldsJson   String?
   createdAt         DateTime            @default(now())
   items             PurchaseOrderItem[]
 }
@@ -770,6 +775,7 @@ model Asset {
   depreciationMethod      String      @default("القسط الثابت")
   usefulLifeMonths        Int         @default(60)
   status                  String      @default("SUBMITTED") // SUBMITTED, PARTIALLY_DEPRECIATED, FULLY_DEPRECIATED, IN_MAINTENANCE, SCRAPPED, SOLD
+  extraFieldsJson         String?
   createdAt               DateTime    @default(now())
 }
 
@@ -805,9 +811,10 @@ model JournalEntry {
   referenceNo String?
   remarks     String?
   totalDebit  Float              @default(0)
-  totalCredit Float              @default(0)
-  createdAt   DateTime           @default(now())
-  lines       JournalEntryLine[]
+  totalCredit     Float              @default(0)
+  extraFieldsJson String?
+  createdAt       DateTime           @default(now())
+  lines           JournalEntryLine[]
 }
 
 model JournalEntryLine {
@@ -863,6 +870,7 @@ model PurchaseInvoice {
   paidAmount           Float                 @default(0)
   taxNature            String                @default("توريدات") // توريدات (1%), مقاولات وخدمات (3%), مهن حرة (5%)
   remarks              String?
+  extraFieldsJson      String?
   createdAt            DateTime              @default(now())
   items                PurchaseInvoiceItem[]
 }
@@ -904,6 +912,7 @@ model SalesInvoice {
   etaLongKey            String?
   etaCancellationReason String?
   remarks               String?
+  extraFieldsJson       String?
   createdAt             DateTime           @default(now())
   items                 SalesInvoiceItem[]
 }
@@ -939,6 +948,7 @@ model PaymentEntry {
   amount            Float
   status            String      @default("SUBMITTED") // DRAFT, SUBMITTED, CANCELLED
   remarks           String?
+  extraFieldsJson   String?
   createdAt         DateTime    @default(now())
 }
 
@@ -983,6 +993,7 @@ model WorkspaceRecord {
   refDate     String?
   amount      Float    @default(0)
   notes       String?
+  dataJson    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

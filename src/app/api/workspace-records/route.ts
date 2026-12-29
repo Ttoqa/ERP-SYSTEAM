@@ -12,6 +12,7 @@ interface RowItem {
   amount?: number | null;
   status: string;
   notes?: string | null;
+  dataJson?: string | null;
   source: "CORE" | "CUSTOM";
 }
 
@@ -263,7 +264,7 @@ export async function GET(req: Request) {
       case "Supplier":
       case "Supplier Ledger Summary": {
         const list = await prisma.supplier.findMany({ orderBy: { name: "asc" } });
-        readOnlyCore = true;
+        readOnlyCore = docType === "Supplier Ledger Summary";
         rows = list.map((s) => ({
           id: s.id,
           code: s.code,
@@ -271,6 +272,7 @@ export async function GET(req: Request) {
           partyName: s.taxId || "—",
           status: s.supplierGroup,
           notes: s.phone || s.email || "",
+          dataJson: s.extraFieldsJson,
           source: "CORE",
         }));
         break;
@@ -279,6 +281,7 @@ export async function GET(req: Request) {
       case "Requested Items to Order and Receive":
       case "Items To Be Requested": {
         const list = await prisma.materialRequest.findMany({ orderBy: { createdAt: "desc" } });
+        readOnlyCore = docType !== "Material Request";
         rows = list.map((mr) => ({
           id: mr.id,
           code: mr.code,
@@ -286,6 +289,7 @@ export async function GET(req: Request) {
           partyName: mr.requestedByName,
           refDate: mr.requiredDate,
           status: mr.status,
+          dataJson: mr.extraFieldsJson,
           source: "CORE",
         }));
         break;
@@ -370,7 +374,7 @@ export async function GET(req: Request) {
       }
       case "Department": {
         const list = await prisma.department.findMany({ orderBy: { code: "asc" } });
-        readOnlyCore = true;
+        readOnlyCore = false;
         subtitle = `الأقسام والكليات والإدارات بالجامعة (${list.length} إدارة)`;
         rows = list.map((d) => ({
           id: d.id,
@@ -384,7 +388,7 @@ export async function GET(req: Request) {
       }
       case "Employee Grade": {
         const list = await prisma.employeeGrade.findMany({ orderBy: { name: "asc" } });
-        readOnlyCore = true;
+        readOnlyCore = false;
         rows = list.map((g) => ({
           id: g.id,
           code: "GRADE",
@@ -540,6 +544,7 @@ export async function GET(req: Request) {
           amount: r.amount,
           status: r.status,
           notes: r.notes,
+          dataJson: r.dataJson,
           source: "CUSTOM",
         }));
         break;
@@ -560,6 +565,7 @@ export async function GET(req: Request) {
           amount: r.amount,
           status: r.status,
           notes: r.notes,
+          dataJson: r.dataJson,
           source: "CUSTOM" as const,
         })),
       ];
@@ -587,27 +593,181 @@ export async function POST(req: Request) {
     const body = await req.json();
     const docType = String(body.docType || "").trim();
     const workspaceId = String(body.workspaceId || "general").trim();
-    const title = String(body.title || "").trim();
-    if (!docType || !title) {
-      return NextResponse.json({ error: "يرجى إدخال عنوان / وصف السجل" }, { status: 400 });
+    const dataObj: Record<string, unknown> =
+      body.data && typeof body.data === "object" ? body.data : {};
+
+    // Direct Core Prisma Persistence when creating Supplier / Department / Employee Grade / Material Request from universal tabs!
+    if (docType === "Supplier" && Object.keys(dataObj).length > 0) {
+      const name = String(dataObj.supplier_name || body.title || "").trim();
+      if (!name) return NextResponse.json({ error: "اسم المورد حقل إلزامي" }, { status: 400 });
+      const count = await prisma.supplier.count();
+      const supplier = await prisma.supplier.create({
+        data: {
+          code: `SUP-NMU-${String(count + 1).padStart(3, "0")}`,
+          name,
+          supplierGroup: String(dataObj.supplier_group || "موردين محليين"),
+          taxId: dataObj.tax_id ? String(dataObj.tax_id) : null,
+          phone: dataObj.mobile_no ? String(dataObj.mobile_no) : null,
+          email: dataObj.email_id ? String(dataObj.email_id) : null,
+          extraFieldsJson: JSON.stringify(dataObj),
+        },
+      });
+      return NextResponse.json({ record: supplier }, { status: 201 });
     }
 
-    const prefix = docType
-      .replace(/[^A-Za-z]/g, "")
-      .slice(0, 3)
-      .toUpperCase() || "DOC";
+    if (docType === "Department" && Object.keys(dataObj).length > 0) {
+      const name = String(dataObj.department_name || body.title || "").trim();
+      if (!name) return NextResponse.json({ error: "اسم القسم حقل إلزامي" }, { status: 400 });
+      const count = await prisma.department.count();
+      const dept = await prisma.department.create({
+        data: {
+          code: `DEPT-${String(count + 1).padStart(3, "0")}`,
+          name,
+          leaveApprover: dataObj.leave_approvers ? "معتمد الإجازات" : null,
+        },
+      });
+      return NextResponse.json({ record: dept }, { status: 201 });
+    }
+
+    if (docType === "Employee Grade" && Object.keys(dataObj).length > 0) {
+      const name = String(dataObj.name || dataObj.grade || body.title || "").trim();
+      if (!name) return NextResponse.json({ error: "اسم الدرجة الوظيفية حقل إلزامي" }, { status: 400 });
+      const grade = await prisma.employeeGrade.create({
+        data: {
+          name,
+          baseSalary: Number(dataObj.default_base_pay || 8000),
+        },
+      });
+      return NextResponse.json({ record: grade }, { status: 201 });
+    }
+
+    if (docType === "Material Request" && Object.keys(dataObj).length > 0) {
+      const rawItems = Array.isArray(dataObj.items) ? (dataObj.items as Array<Record<string, unknown>>) : [];
+      const validItems = [];
+      for (const it of rawItems) {
+        if (!it.item_code) continue;
+        const found = await prisma.item.findFirst({
+          where: { OR: [{ id: String(it.item_code) }, { itemCode: String(it.item_code) }] },
+        });
+        if (found) {
+          validItems.push({
+            itemId: found.id,
+            warehouseId: it.warehouse ? String(it.warehouse) : null,
+            qty: Math.max(0.01, Number(it.qty || 1)),
+            estimatedRate: Number(it.rate || found.standardRate || 0),
+          });
+        }
+      }
+      const reqTypeRaw = String(dataObj.material_request_type || "Material Issue");
+      const reqType = reqTypeRaw.includes("Purchase")
+        ? "PURCHASE"
+        : reqTypeRaw.includes("Transfer")
+          ? "TRANSFER"
+          : "ISSUE";
+      const mr = await prisma.materialRequest.create({
+        data: {
+          code: generateDocCode("MRQ"),
+          requestType: reqType,
+          requestedByName: String(dataObj.title || session?.fullName || "مقدم الطلب"),
+          requiredDate: String(dataObj.schedule_date || dataObj.transaction_date || new Date().toISOString().slice(0, 10)),
+          status: String(dataObj.status || "PENDING"),
+          remarks: dataObj.terms ? String(dataObj.terms) : null,
+          extraFieldsJson: JSON.stringify(dataObj),
+          ...(validItems.length ? { items: { create: validItems } } : {}),
+        },
+      });
+      return NextResponse.json({ record: mr }, { status: 201 });
+    }
+
+    // Derive smart summary fields automatically from any of the 200 Frappe DocType payloads!
+    const pickStr = (...keys: string[]) => {
+      for (const k of keys) {
+        const v = dataObj[k];
+        if (v !== undefined && v !== null && String(v).trim() !== "") return String(v).trim();
+      }
+      return "";
+    };
+
+    const derivedTitle =
+      String(body.title || "").trim() ||
+      pickStr(
+        "title",
+        "subject",
+        "employee_name",
+        "first_name",
+        "item_name",
+        "supplier_name",
+        "customer_name",
+        "applicant_name",
+        "job_title",
+        "asset_name",
+        "warehouse_name",
+        "account_name",
+        "department_name",
+        "designation_name",
+        "branch",
+        "goal_name",
+        "cycle_name",
+        "program_name",
+        "event_name",
+        "training_program",
+        "leave_type_name",
+        "salary_component",
+        "name",
+        "description"
+      ) ||
+      `${docType} — سجل جديد`;
+
+    const derivedParty =
+      String(body.partyName || "").trim() ||
+      pickStr("employee", "supplier", "customer", "party_name", "party", "department", "company", "email_id");
+
+    const derivedDate =
+      String(body.refDate || "").trim() ||
+      pickStr("posting_date", "transaction_date", "from_date", "date", "start_date", "date_of_joining", "schedule_date") ||
+      new Date().toISOString().slice(0, 10);
+
+    const derivedAmount = Number(
+      body.amount ??
+        dataObj.grand_total ??
+        dataObj.total_amount ??
+        dataObj.total ??
+        dataObj.amount ??
+        dataObj.base_grand_total ??
+        dataObj.paid_amount ??
+        dataObj.gross_purchase_amount ??
+        dataObj.budget_amount ??
+        0
+    );
+
+    const derivedStatus =
+      String(body.status || "").trim() || pickStr("status") || "نشط";
+
+    const derivedNotes =
+      String(body.notes || "").trim() || pickStr("remarks", "description", "reason", "notes");
+
+    if (!docType) {
+      return NextResponse.json({ error: "نوع المستند غير محدد" }, { status: 400 });
+    }
+
+    const prefix =
+      docType
+        .replace(/[^A-Za-z]/g, "")
+        .slice(0, 3)
+        .toUpperCase() || "DOC";
 
     const record = await prisma.workspaceRecord.create({
       data: {
         workspaceId,
         docType,
         code: body.code ? String(body.code).trim() : generateDocCode(prefix),
-        title,
-        status: String(body.status || "نشط"),
-        partyName: body.partyName ? String(body.partyName).trim() : null,
-        refDate: body.refDate ? String(body.refDate).trim() : new Date().toISOString().slice(0, 10),
-        amount: Number(body.amount || 0),
-        notes: body.notes ? String(body.notes).trim() : null,
+        title: derivedTitle,
+        status: derivedStatus,
+        partyName: derivedParty || null,
+        refDate: derivedDate,
+        amount: Number.isNaN(derivedAmount) ? 0 : derivedAmount,
+        notes: derivedNotes || null,
+        dataJson: Object.keys(dataObj).length > 0 ? JSON.stringify(dataObj) : null,
       },
     });
 

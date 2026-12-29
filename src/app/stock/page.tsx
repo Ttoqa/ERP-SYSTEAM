@@ -43,6 +43,7 @@ import {
 } from "@/lib/format";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { StockEntryWorkspaceTab } from "@/components/stock/StockEntryWorkspaceTab";
+import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 
 type StockWsId = "buying" | "stock" | "assets";
 
@@ -94,20 +95,6 @@ function StockWorkspacesInner() {
   const [cardData, setCardData] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Exact Item fields (matching erp.nmu.edu.eg ETA/GPC + Item Group)
-  const [itemForm, setItemForm] = useState({
-    itemCode: "",
-    name: "",
-    uom: "جهاز",
-    itemAttribute: "DURABLE",
-    standardRate: "0",
-    reorderLevel: "5",
-    defaultWarehouseId: "",
-    etaCodeType: "EGS",
-    etaItemCode: "",
-    gpc: "",
-  });
-
   const [custodyForm, setCustodyForm] = useState({
     fromEmployeeId: "",
     toEmployeeId: "",
@@ -118,31 +105,6 @@ function StockWorkspacesInner() {
     condition: "جيدة",
     postingDate: "2026-12-28",
     remarks: "",
-  });
-
-  // Exact Purchase Order fields (Law 182/2018 custom_purchase_order_type)
-  const [poForm, setPoForm] = useState({
-    supplierId: "",
-    procurementMethod: "DIRECT_ORDER",
-    costCenterId: "",
-    itemId: "",
-    warehouseId: "",
-    qty: "1",
-    rate: "0",
-    orderDate: "2026-12-28",
-    remarks: "",
-  });
-
-  const [assetForm, setAssetForm] = useState({
-    name: "",
-    category: "أجهزة معامل وطبية",
-    location: "المبنى الجامعي الرئيسي",
-    departmentId: "",
-    costCenterId: "",
-    custodianEmployeeId: "",
-    purchaseDate: "2026-12-28",
-    grossPurchaseAmount: "0",
-    accumulatedDepreciation: "0",
   });
 
   // Reset open tabs cleanly when switching between Buying / Stock / Assets
@@ -218,18 +180,16 @@ function StockWorkspacesInner() {
     [activeTabId]
   );
 
-  async function handleCreateItem(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateItem(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/stock/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "CREATE_ITEM", ...itemForm }),
+      body: JSON.stringify({ action: "CREATE_ITEM", formData }),
     });
     const out = await res.json();
     setSubmitting(false);
     if (!res.ok) return notify(out.error || "خطأ", "danger");
-    setItemForm({ itemCode: "", name: "", uom: "جهاز", itemAttribute: "DURABLE", standardRate: "0", reorderLevel: "5", defaultWarehouseId: "", etaCodeType: "EGS", etaItemCode: "", gpc: "" });
     setShowInlineCreate(null);
     notify(`تم إضافة الصنف ${out.item.name}`);
     loadData();
@@ -251,13 +211,12 @@ function StockWorkspacesInner() {
     loadData();
   }
 
-  async function handleCreatePO(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreatePO(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/stock/buying-assets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "PURCHASE_ORDER", ...poForm }),
+      body: JSON.stringify({ kind: "PURCHASE_ORDER", formData }),
     });
     const out = await res.json();
     setSubmitting(false);
@@ -267,13 +226,12 @@ function StockWorkspacesInner() {
     loadData();
   }
 
-  async function handleCreateAsset(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateAsset(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/stock/buying-assets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "ASSET", ...assetForm }),
+      body: JSON.stringify({ kind: "ASSET", formData }),
     });
     const out = await res.json();
     setSubmitting(false);
@@ -402,38 +360,13 @@ function StockWorkspacesInner() {
           />
 
           {showInlineCreate === "item" && (
-            <form onSubmit={handleCreateItem} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-4">
-              <p className="text-[13px] font-extrabold text-[#931A23]">إضافة صنف جديد — تفاصيل الصنف + ETA Details</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <FieldLabel label="اسم الصنف (item_name)" required><input value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="كود الصنف (item_code)"><input value={itemForm.itemCode} onChange={(e) => setItemForm({ ...itemForm, itemCode: e.target.value })} placeholder="يُولّد تلقائياً" className="nmu-input font-mono" /></FieldLabel>
-                <FieldLabel label="وحدة القياس الافتراضية (stock_uom)"><input value={itemForm.uom} onChange={(e) => setItemForm({ ...itemForm, uom: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="صفة الصنف (مستهلك / مستديم)">
-                  <select value={itemForm.itemAttribute} onChange={(e) => setItemForm({ ...itemForm, itemAttribute: e.target.value })} className="nmu-input">
-                    <option value="DURABLE">مستديم</option>
-                    <option value="CONSUMABLE">مستهلك</option>
-                  </select>
-                </FieldLabel>
-                <FieldLabel label="السعر المعياري (EGP)"><input type="number" step="0.01" value={itemForm.standardRate} onChange={(e) => setItemForm({ ...itemForm, standardRate: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="المخزن الافتراضي">
-                  <select value={itemForm.defaultWarehouseId} onChange={(e) => setItemForm({ ...itemForm, defaultWarehouseId: e.target.value })} className="nmu-input">
-                    <option value="">اختر المخزن</option>
-                    {leafWarehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </select>
-                </FieldLabel>
-                <FieldLabel label="ETA Code Type">
-                  <select value={itemForm.etaCodeType} onChange={(e) => setItemForm({ ...itemForm, etaCodeType: e.target.value })} className="nmu-input">
-                    <option value="EGS">EGS</option>
-                    <option value="GS1">GS1</option>
-                  </select>
-                </FieldLabel>
-                <FieldLabel label="ETA Item Code / GPC"><input value={itemForm.etaItemCode} onChange={(e) => setItemForm({ ...itemForm, etaItemCode: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowInlineCreate(null)} className="nmu-btn-secondary">إلغاء</button>
-                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الصنف</button>
-              </div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Item"
+              titleAr="الأصناف"
+              submitting={submitting}
+              onSubmit={handleCreateItem}
+              onCancel={() => setShowInlineCreate(null)}
+            />
           )}
 
           <table className="w-full text-[12.5px]">
@@ -640,21 +573,13 @@ function StockWorkspacesInner() {
             }
           />
           {showInlineCreate === "po" && (
-            <form onSubmit={handleCreatePO} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <FieldLabel label="المورد" required><select value={poForm.supplierId} onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })} className="nmu-input" required><option value="">اختر المورد</option>{(data.suppliers || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="نوع أمر الشراء (قانون 182)"><select value={poForm.procurementMethod} onChange={(e) => setPoForm({ ...poForm, procurementMethod: e.target.value })} className="nmu-input">{Object.entries(PROCUREMENT_METHOD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></FieldLabel>
-                <FieldLabel label="الصنف" required><select value={poForm.itemId} onChange={(e) => setPoForm({ ...poForm, itemId: e.target.value })} className="nmu-input" required><option value="">اختر الصنف</option>{(data.items || []).map((it: any) => <option key={it.id} value={it.id}>{it.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="الكمية" required><input type="number" min="1" value={poForm.qty} onChange={(e) => setPoForm({ ...poForm, qty: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="السعر (EGP)"><input type="number" step="0.01" value={poForm.rate} onChange={(e) => setPoForm({ ...poForm, rate: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="تاريخ الأمر"><input type="date" value={poForm.orderDate} onChange={(e) => setPoForm({ ...poForm, orderDate: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="مركز التكلفة"><select value={poForm.costCenterId} onChange={(e) => setPoForm({ ...poForm, costCenterId: e.target.value })} className="nmu-input"><option value="">اختر</option>{(data.costCenters || []).map((cc: any) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}</select></FieldLabel>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowInlineCreate(null)} className="nmu-btn-secondary">إلغاء</button>
-                <button type="submit" disabled={submitting} className="nmu-btn-primary">إصدار أمر الشراء</button>
-              </div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Purchase Order"
+              titleAr="أمر الشراء"
+              submitting={submitting}
+              onSubmit={handleCreatePO}
+              onCancel={() => setShowInlineCreate(null)}
+            />
           )}
           <table className="w-full text-[12.5px]">
             <thead>
@@ -700,17 +625,13 @@ function StockWorkspacesInner() {
             }
           />
           {showInlineCreate === "asset" && (
-            <form onSubmit={handleCreateAsset} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <FieldLabel label="اسم الأصل" required><input value={assetForm.name} onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="الفئة"><input value={assetForm.category} onChange={(e) => setAssetForm({ ...assetForm, category: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="الموقع"><input value={assetForm.location} onChange={(e) => setAssetForm({ ...assetForm, location: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="التكلفة (EGP)"><input type="number" step="0.01" value={assetForm.grossPurchaseAmount} onChange={(e) => setAssetForm({ ...assetForm, grossPurchaseAmount: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="تاريخ الشراء"><input type="date" value={assetForm.purchaseDate} onChange={(e) => setAssetForm({ ...assetForm, purchaseDate: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="مركز التكلفة"><select value={assetForm.costCenterId} onChange={(e) => setAssetForm({ ...assetForm, costCenterId: e.target.value })} className="nmu-input"><option value="">اختر</option>{(data.costCenters || []).map((cc: any) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}</select></FieldLabel>
-              </div>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الأصل الثابت</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Asset"
+              titleAr="الأصول"
+              submitting={submitting}
+              onSubmit={handleCreateAsset}
+              onCancel={() => setShowInlineCreate(null)}
+            />
           )}
           <table className="w-full text-[12.5px]">
             <thead>

@@ -10,10 +10,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية الإضافة" }, { status: 403 });
     }
     const body = await req.json();
-    const { employeeId, leaveTypeId, fromDate, toDate, reason } = body;
+    const raw: Record<string, unknown> =
+      body.formData && typeof body.formData === "object" ? body.formData : body;
+    const employeeId = String(body.employeeId || raw.employee || "").trim();
+    const leaveTypeId = String(body.leaveTypeId || raw.leave_type || "").trim();
+    const fromDate = String(body.fromDate || raw.from_date || new Date().toISOString().slice(0, 10));
+    const toDate = String(body.toDate || raw.to_date || fromDate);
+    const reason = String(body.reason || raw.description || "").trim();
 
-    const leaveType = await prisma.leaveType.findUnique({ where: { id: leaveTypeId } });
+    if (!employeeId || !leaveTypeId) {
+      return NextResponse.json({ error: "يرجى اختيار الموظف ونوع الإجازة" }, { status: 400 });
+    }
+
+    const leaveType = await prisma.leaveType.findFirst({
+      where: { OR: [{ id: leaveTypeId }, { name: leaveTypeId }] },
+    });
     if (!leaveType) return NextResponse.json({ error: "نوع الإجازة غير صحيح" }, { status: 400 });
+
+    const emp = await prisma.employee.findFirst({
+      where: { OR: [{ id: employeeId }, { employeeCode: employeeId }, { fullName: employeeId }] },
+    });
+    if (!emp) return NextResponse.json({ error: "الموظف غير مسجل في دليل الموظفين" }, { status: 400 });
 
     const today = new Date().toISOString().slice(0, 10);
     if (fromDate < today && !leaveType.allowBackdated) {
@@ -30,14 +47,14 @@ export async function POST(req: Request) {
     const application = await prisma.leaveApplication.create({
       data: {
         code: generateDocCode("LVA"),
-        employeeId,
-        leaveTypeId,
+        employeeId: emp.id,
+        leaveTypeId: leaveType.id,
         fromDate,
         toDate,
         totalDays,
         status: "OPEN",
         reason: reason || null,
-        approverName: "مدير الموارد البشرية",
+        approverName: String(raw.leave_approver || "مدير الموارد البشرية"),
       },
       include: { employee: { include: { department: true } }, leaveType: true },
     });

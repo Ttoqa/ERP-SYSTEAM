@@ -307,23 +307,42 @@ export async function POST(req: Request) {
     }
     const body = await req.json();
 
-    // 1. Create new Item
+    // 1. Create new Item (supports both legacy payload and full erp.nmu.edu.eg Item schema)
     if (body.action === "CREATE_ITEM") {
+      const raw: Record<string, unknown> =
+        body.formData && typeof body.formData === "object" ? body.formData : body;
       const count = await prisma.item.count();
+      const itemCode =
+        String(body.itemCode || raw.item_code || "").trim() ||
+        `ITM-NMU-${String(count + 1).padStart(3, "0")}`;
+      const name = String(body.name || raw.item_name || itemCode).trim();
+
+      let itemGroupId: string | null = body.itemGroupId || null;
+      if (!itemGroupId && raw.item_group) {
+        const g = await prisma.itemGroup.findFirst({
+          where: { OR: [{ id: String(raw.item_group) }, { name: String(raw.item_group) }] },
+        });
+        itemGroupId = g?.id || null;
+      }
+
       const item = await prisma.item.create({
         data: {
-          itemCode: body.itemCode || `ITM-NMU-${String(count + 1).padStart(3, "0")}`,
-          name: body.name,
-          itemGroupId: body.itemGroupId || null,
-          uom: body.uom || "وحدة",
+          itemCode,
+          name,
+          itemGroupId,
+          uom: String(body.uom || raw.stock_uom || "وحدة"),
           itemAttribute: body.itemAttribute || "DURABLE",
           itemStatus: body.itemStatus || "جديد",
-          standardRate: Number(body.standardRate ?? 0),
-          reorderLevel: Number(body.reorderLevel ?? 5),
+          standardRate: Number(body.standardRate ?? raw.standard_rate ?? raw.valuation_rate ?? 0) || 0,
+          reorderLevel: Number(body.reorderLevel ?? 5) || 5,
           defaultWarehouseId: body.defaultWarehouseId || null,
-          hasSerialNo: Boolean(body.hasSerialNo),
-          etaCodeType: body.etaCodeType || "EGS",
-          etaItemCode: body.etaItemCode || null,
+          hasSerialNo: Boolean(body.hasSerialNo ?? raw.has_serial_no),
+          hasBatchNo: Boolean(body.hasBatchNo ?? raw.has_batch_no),
+          etaCodeType: String(body.etaCodeType || raw.eta_code_type || "EGS"),
+          etaItemCode: String(body.etaItemCode || raw.eta_item_code || "").trim() || null,
+          gpcCode: String(body.gpc || raw.gpc || "").trim() || null,
+          description: String(body.description || raw.description || "").trim() || null,
+          extraFieldsJson: body.formData ? JSON.stringify(body.formData) : null,
         },
         include: { itemGroup: true, defaultWarehouse: true },
       });

@@ -33,12 +33,12 @@ import {
   KpiCard,
   SectionHeader,
   StatusBadge,
-  FieldLabel,
   PrintHeader,
   Toast,
 } from "@/components/UiPrimitives";
 import { formatEGP, ACCOUNT_ROOT_LABELS, ETA_STATUS_LABELS } from "@/lib/format";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
+import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 
 type AccWsId = "accounting" | "payables" | "receivables" | "financial-reports" | "eg-compliance";
 
@@ -93,13 +93,6 @@ function AccountingWorkspacesInner() {
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [jeForm, setJeForm] = useState({ postingDate: "2026-12-28", voucherType: "JOURNAL", referenceNo: "", remarks: "", debitAccountId: "", creditAccountId: "", costCenterId: "", amount: "0" });
-  const [pinvForm, setPinvForm] = useState({ supplierId: "", supplierInvoiceNo: "", postingDate: "2026-12-28", costCenterId: "", subtotal: "0", vatRate: "14", withholdingTaxRate: "1", taxNature: "توريدات", description: "" });
-  const [sinvForm, setSinvForm] = useState({ customerName: "", customerTaxId: "", customerType: "B", postingDate: "2026-12-28", costCenterId: "", subtotal: "0", vatRate: "14", submitToEta: true, description: "" });
-  const [payForm, setPayForm] = useState({ paymentType: "PAY", postingDate: "2026-12-28", partyName: "", paidFromAccountId: "", paidToAccountId: "", modeOfPayment: "تحويل بنكي", amount: "0", remarks: "" });
-  const [accForm, setAccForm] = useState({ accountNumber: "", name: "", rootType: "EXPENSE", isGroup: false });
-  const [budgetForm, setBudgetForm] = useState({ fiscalYear: "2026-2027", costCenterId: "", accountId: "", budgetAmount: "0", remarks: "" });
-
   useEffect(() => {
     setOpenTabs([]);
     setActiveTabId(null);
@@ -128,7 +121,6 @@ function AccountingWorkspacesInner() {
     loadData();
   }, [loadData]);
 
-  const leafAccounts = useMemo(() => (data?.accounts || []).filter((a: any) => !a.isGroup), [data]);
   const totalForm41 = useMemo(() => (data?.form41Rows || []).reduce((s: number, r: any) => s + r.withholdingTaxAmount, 0), [data]);
   const totalOutgoingBills = useMemo(() => (data?.salesInvoices || []).reduce((s: number, r: any) => s + r.totalAmount, 0), [data]);
   const totalIncomingBills = useMemo(() => (data?.purchaseInvoices || []).reduce((s: number, r: any) => s + r.netPayable, 0), [data]);
@@ -291,14 +283,13 @@ function AccountingWorkspacesInner() {
             }
           />
           {showCreate === "acc" && (
-            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "CREATE_ACCOUNT", ...accForm }, "تم إضافة الحساب"); }} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <FieldLabel label="رقم الحساب" required><input value={accForm.accountNumber} onChange={(e) => setAccForm({ ...accForm, accountNumber: e.target.value })} className="nmu-input font-mono" required /></FieldLabel>
-                <FieldLabel label="اسم الحساب" required><input value={accForm.name} onChange={(e) => setAccForm({ ...accForm, name: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="التصنيف"><select value={accForm.rootType} onChange={(e) => setAccForm({ ...accForm, rootType: e.target.value })} className="nmu-input"><option value="ASSET">الأصول</option><option value="LIABILITY">الالتزامات</option><option value="EXPENSE">المصروفات</option><option value="REVENUE">الإيرادات</option><option value="EQUITY">حقوق الملكية</option></select></FieldLabel>
-              </div>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الحساب</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Account"
+              titleAr="حساب"
+              submitting={submitting}
+              onSubmit={(formData) => postTransaction({ kind: "CREATE_ACCOUNT", formData }, "تم إضافة الحساب")}
+              onCancel={() => setShowCreate(null)}
+            />
           )}
           <div className="overflow-x-auto">
             <table className="w-full text-[12.5px]">
@@ -356,10 +347,7 @@ function AccountingWorkspacesInner() {
             actions={
               <button
                 type="button"
-                onClick={() => {
-                  setJeForm((f) => ({ ...f, debitAccountId: f.debitAccountId || leafAccounts[0]?.id || "", creditAccountId: f.creditAccountId || leafAccounts[1]?.id || "", costCenterId: f.costCenterId || data.costCenters[0]?.id || "" }));
-                  setShowCreate(showCreate === "je" ? null : "je");
-                }}
+                onClick={() => setShowCreate(showCreate === "je" ? null : "je")}
                 className="nmu-btn-primary py-1.5 text-[12px]"
               >
                 <Plus className="w-4 h-4" /><span>{showCreate === "je" ? "إغلاق النموذج" : "قيد يومية جديد"}</span>
@@ -367,31 +355,13 @@ function AccountingWorkspacesInner() {
             }
           />
           {showCreate === "je" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const amt = Number(jeForm.amount);
-                postTransaction({ kind: "JOURNAL_ENTRY", postingDate: jeForm.postingDate, voucherType: jeForm.voucherType, remarks: jeForm.remarks, lines: [{ accountId: jeForm.debitAccountId, costCenterId: jeForm.costCenterId, debit: amt, credit: 0 }, { accountId: jeForm.creditAccountId, costCenterId: jeForm.costCenterId, debit: 0, credit: amt }] }, "تم ترحيل القيد اليومي");
-              }}
-              className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                <FieldLabel label="نوع القيد (voucher_type)">
-                  <select value={jeForm.voucherType} onChange={(e) => setJeForm({ ...jeForm, voucherType: e.target.value })} className="nmu-input">
-                    <option value="JOURNAL">قيد يومية (Journal Entry)</option>
-                    <option value="BANK">حركة بنكية (Bank Entry)</option>
-                    <option value="CASH">حركة نقدية (Cash Entry)</option>
-                    <option value="OPENING">قيد افتتاحي (Opening Entry)</option>
-                  </select>
-                </FieldLabel>
-                <FieldLabel label="تاريخ الترحيل"><input type="date" value={jeForm.postingDate} onChange={(e) => setJeForm({ ...jeForm, postingDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="المبلغ (EGP)"><input type="number" min="1" value={jeForm.amount} onChange={(e) => setJeForm({ ...jeForm, amount: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="الحساب المدين"><select value={jeForm.debitAccountId} onChange={(e) => setJeForm({ ...jeForm, debitAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="الحساب الدائن"><select value={jeForm.creditAccountId} onChange={(e) => setJeForm({ ...jeForm, creditAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-              </div>
-              <FieldLabel label="البيان" required><input value={jeForm.remarks} onChange={(e) => setJeForm({ ...jeForm, remarks: e.target.value })} className="nmu-input" required /></FieldLabel>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل القيد</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Journal Entry"
+              titleAr="القيود اليومية"
+              submitting={submitting}
+              onSubmit={(formData) => postTransaction({ kind: "JOURNAL_ENTRY", formData }, "تم ترحيل القيد اليومي")}
+              onCancel={() => setShowCreate(null)}
+            />
           )}
           {data.journalEntries.length === 0 ? (
             <p className="py-7 text-center text-[12.5px] text-[#6B7787]">لا توجد قيود يومية مسجلة حالياً.</p>
@@ -417,10 +387,7 @@ function AccountingWorkspacesInner() {
             actions={
               <button
                 type="button"
-                onClick={() => {
-                  setPayForm((f) => ({ ...f, paidFromAccountId: f.paidFromAccountId || leafAccounts[0]?.id || "", paidToAccountId: f.paidToAccountId || leafAccounts[1]?.id || "" }));
-                  setShowCreate(showCreate === "pay" ? null : "pay");
-                }}
+                onClick={() => setShowCreate(showCreate === "pay" ? null : "pay")}
                 className="nmu-btn-primary py-1.5 text-[12px]"
               >
                 <Plus className="w-4 h-4" /><span>{showCreate === "pay" ? "إغلاق النموذج" : "سند قبض / صرف جديد"}</span>
@@ -428,15 +395,13 @@ function AccountingWorkspacesInner() {
             }
           />
           {showCreate === "pay" && (
-            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "PAYMENT_ENTRY", ...payForm }, "تم ترحيل السند"); }} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <FieldLabel label="النوع"><select value={payForm.paymentType} onChange={(e) => setPayForm({ ...payForm, paymentType: e.target.value })} className="nmu-input"><option value="PAY">صرف (Pay)</option><option value="RECEIVE">قبض (Receive)</option></select></FieldLabel>
-                <FieldLabel label="المبلغ (EGP)"><input type="number" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="من حساب"><select value={payForm.paidFromAccountId} onChange={(e) => setPayForm({ ...payForm, paidFromAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="إلى حساب"><select value={payForm.paidToAccountId} onChange={(e) => setPayForm({ ...payForm, paidToAccountId: e.target.value })} className="nmu-input" required>{leafAccounts.map((a: any) => <option key={a.id} value={a.id}>{a.accountNumber} — {a.name}</option>)}</select></FieldLabel>
-              </div>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل السند</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Payment Entry"
+              titleAr="تدوينات المدفوعات"
+              submitting={submitting}
+              onSubmit={(formData) => postTransaction({ kind: "PAYMENT_ENTRY", formData }, "تم ترحيل السند")}
+              onCancel={() => setShowCreate(null)}
+            />
           )}
           {data.paymentEntries.length === 0 ? (
             <p className="py-7 text-center text-[12.5px] text-[#6B7787]">لا توجد سندات قبض أو صرف مسجلة حالياً.</p>
@@ -462,10 +427,7 @@ function AccountingWorkspacesInner() {
             actions={
               <button
                 type="button"
-                onClick={() => {
-                  setBudgetForm((f) => ({ ...f, costCenterId: f.costCenterId || data.costCenters[1]?.id || "", accountId: f.accountId || leafAccounts.find((a: any) => a.rootType === "EXPENSE")?.id || "" }));
-                  setShowCreate(showCreate === "budget" ? null : "budget");
-                }}
+                onClick={() => setShowCreate(showCreate === "budget" ? null : "budget")}
                 className="nmu-btn-primary py-1.5 text-[12px]"
               >
                 <Plus className="w-4 h-4" /><span>{showCreate === "budget" ? "إغلاق النموذج" : "إضافة موازنة"}</span>
@@ -473,14 +435,13 @@ function AccountingWorkspacesInner() {
             }
           />
           {showCreate === "budget" && (
-            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "CREATE_BUDGET", ...budgetForm }, "تم حفظ الموازنة"); }} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <FieldLabel label="مركز التكلفة"><select value={budgetForm.costCenterId} onChange={(e) => setBudgetForm({ ...budgetForm, costCenterId: e.target.value })} className="nmu-input" required>{data.costCenters.filter((c: any) => !c.isGroup).map((cc: any) => <option key={cc.id} value={cc.id}>{cc.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="الحساب"><select value={budgetForm.accountId} onChange={(e) => setBudgetForm({ ...budgetForm, accountId: e.target.value })} className="nmu-input" required>{leafAccounts.filter((a: any) => a.rootType === "EXPENSE").map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="القيمة (EGP)" required><input type="number" value={budgetForm.budgetAmount} onChange={(e) => setBudgetForm({ ...budgetForm, budgetAmount: e.target.value })} className="nmu-input" required /></FieldLabel>
-              </div>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الموازنة</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Budget"
+              titleAr="الموازنة"
+              submitting={submitting}
+              onSubmit={(formData) => postTransaction({ kind: "CREATE_BUDGET", formData }, "تم حفظ الموازنة")}
+              onCancel={() => setShowCreate(null)}
+            />
           )}
           <table className="w-full text-[12.5px]">
             <thead>
@@ -525,10 +486,7 @@ function AccountingWorkspacesInner() {
               <div className="flex flex-wrap gap-2 print:hidden">
                 <button
                   type="button"
-                  onClick={() => {
-                    setPinvForm((f) => ({ ...f, supplierId: f.supplierId || data.suppliers[0]?.id || "", costCenterId: f.costCenterId || data.costCenters[0]?.id || "" }));
-                    setShowCreate(showCreate === "pinv" ? null : "pinv");
-                  }}
+                  onClick={() => setShowCreate(showCreate === "pinv" ? null : "pinv")}
                   className="nmu-btn-primary py-1.5 text-[12px]"
                 >
                   <Plus className="w-4 h-4" /><span>{showCreate === "pinv" ? "إغلاق النموذج" : "فاتورة مشتريات جديدة"}</span>
@@ -539,16 +497,15 @@ function AccountingWorkspacesInner() {
             }
           />
           {showCreate === "pinv" && (
-            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "PURCHASE_INVOICE", ...pinvForm }, "تم ترحيل فاتورة المشتريات"); }} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3 print:hidden">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <FieldLabel label="المورد" required><select value={pinvForm.supplierId} onChange={(e) => setPinvForm({ ...pinvForm, supplierId: e.target.value })} className="nmu-input" required><option value="">اختر المورد</option>{(data.suppliers || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="القيمة قبل الضريبة" required><input type="number" value={pinvForm.subtotal} onChange={(e) => setPinvForm({ ...pinvForm, subtotal: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="فئة حجب الضرائب (نموذج 41)"><select value={pinvForm.withholdingTaxRate} onChange={(e) => setPinvForm({ ...pinvForm, withholdingTaxRate: e.target.value })} className="nmu-input"><option value="1">1% توريدات</option><option value="3">3% مقاولات وخدمات</option><option value="5">5% مهن حرة</option></select></FieldLabel>
-                <FieldLabel label="ضريبة ق.م (%)"><input type="number" value={pinvForm.vatRate} onChange={(e) => setPinvForm({ ...pinvForm, vatRate: e.target.value })} className="nmu-input" /></FieldLabel>
-              </div>
-              <FieldLabel label="البيان" required><input value={pinvForm.description} onChange={(e) => setPinvForm({ ...pinvForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">ترحيل الفاتورة</button></div>
-            </form>
+            <div className="print:hidden">
+              <DynamicDocTypeForm
+                docType="Purchase Invoice"
+                titleAr="فاتورة مشتريات"
+                submitting={submitting}
+                onSubmit={(formData) => postTransaction({ kind: "PURCHASE_INVOICE", formData }, "تم ترحيل فاتورة المشتريات")}
+                onCancel={() => setShowCreate(null)}
+              />
+            </div>
           )}
           {whtNotice && (
             <div className="p-4 rounded-[8px] bg-[#F8FAFC] border border-[#931A23]/30 flex items-center justify-between text-[12.5px]">
@@ -604,10 +561,7 @@ function AccountingWorkspacesInner() {
             actions={
               <button
                 type="button"
-                onClick={() => {
-                  setSinvForm((f) => ({ ...f, costCenterId: f.costCenterId || data.costCenters[0]?.id || "" }));
-                  setShowCreate(showCreate === "sinv" ? null : "sinv");
-                }}
+                onClick={() => setShowCreate(showCreate === "sinv" ? null : "sinv")}
                 className="nmu-btn-primary py-1.5 text-[12px]"
               >
                 <Plus className="w-4 h-4" /><span>{showCreate === "sinv" ? "إغلاق النموذج" : "فاتورة مبيعات / ETA جديدة"}</span>
@@ -615,14 +569,13 @@ function AccountingWorkspacesInner() {
             }
           />
           {showCreate === "sinv" && (
-            <form onSubmit={(e) => { e.preventDefault(); postTransaction({ kind: "SALES_INVOICE", ...sinvForm }, "تم إصدار الفاتورة الإلكترونية"); }} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <FieldLabel label="العميل / الجهة" required><input value={sinvForm.customerName} onChange={(e) => setSinvForm({ ...sinvForm, customerName: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="القيمة (EGP)" required><input type="number" value={sinvForm.subtotal} onChange={(e) => setSinvForm({ ...sinvForm, subtotal: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="البيان" required><input value={sinvForm.description} onChange={(e) => setSinvForm({ ...sinvForm, description: e.target.value })} className="nmu-input" required /></FieldLabel>
-              </div>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">إصدار وإرسال لـ ETA</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Sales Invoice"
+              titleAr="فاتورة مبيعات"
+              submitting={submitting}
+              onSubmit={(formData) => postTransaction({ kind: "SALES_INVOICE", formData }, "تم إصدار الفاتورة الإلكترونية")}
+              onCancel={() => setShowCreate(null)}
+            />
           )}
           <table className="w-full text-[12px]">
             <thead>

@@ -23,8 +23,9 @@ import {
   type WorkspaceLinkItem,
   type WorkspaceShortcutItem,
 } from "@/lib/workspaceCatalog";
-import { FieldLabel, StatusBadge } from "@/components/UiPrimitives";
+import { StatusBadge } from "@/components/UiPrimitives";
 import { formatEGP } from "@/lib/format";
+import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 
 export interface ErpOpenTab {
   id: string;
@@ -42,6 +43,7 @@ interface RecordRow {
   amount?: number | null;
   status: string;
   notes?: string | null;
+  dataJson?: string | null;
   source: "CORE" | "CUSTOM";
 }
 
@@ -91,15 +93,8 @@ export function ErpWorkspaceView({
   const [loadingDocs, setLoadingDocs] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [inspectRecord, setInspectRecord] = useState<RecordRow | null>(null);
   const [saving, setSaving] = useState(false);
-  const [newForm, setNewForm] = useState({
-    title: "",
-    partyName: "",
-    refDate: new Date().toISOString().slice(0, 10),
-    amount: "0",
-    status: "نشط",
-    notes: "",
-  });
 
   // Determine if the active tab has a rich native view
   const nativeContent =
@@ -132,6 +127,7 @@ export function ErpWorkspaceView({
     if (needsUniversalFetch && activeTab) {
       setSearchQuery("");
       setShowAddForm(false);
+      setInspectRecord(null);
       fetchUniversalRecords(activeTab.linkTo);
     }
   }, [needsUniversalFetch, activeTab, fetchUniversalRecords]);
@@ -148,9 +144,8 @@ export function ErpWorkspaceView({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function handleCreateUniversalRecord(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeTab || !newForm.title.trim()) return;
+  async function handleCreateUniversalRecord(formValues: Record<string, unknown>) {
+    if (!activeTab) return;
     setSaving(true);
     try {
       const res = await fetch("/api/workspace-records", {
@@ -159,7 +154,7 @@ export function ErpWorkspaceView({
         body: JSON.stringify({
           workspaceId,
           docType: activeTab.linkTo,
-          ...newForm,
+          data: formValues,
         }),
       });
       const out = await res.json();
@@ -167,14 +162,6 @@ export function ErpWorkspaceView({
         onNotify?.(out.error || "تعذر حفظ السجل", "danger");
         return;
       }
-      setNewForm({
-        title: "",
-        partyName: "",
-        refDate: new Date().toISOString().slice(0, 10),
-        amount: "0",
-        status: "نشط",
-        notes: "",
-      });
       setShowAddForm(false);
       onNotify?.(`تم حفظ السجل في «${activeTab.label}» بنجاح`, "success");
       fetchUniversalRecords(activeTab.linkTo);
@@ -508,79 +495,34 @@ export function ErpWorkspaceView({
           </div>
 
           {showAddForm && !readOnlyCore && (
-            <form
-              onSubmit={handleCreateUniversalRecord}
-              className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3 print:hidden"
-            >
-              <p className="text-[12.5px] font-extrabold text-[#931A23]">
-                تسجيل سجل جديد — {activeTab.label} ({activeTab.linkTo})
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <FieldLabel label="العنوان / البيان" required>
-                  <input
-                    value={newForm.title}
-                    onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
-                    className="nmu-input text-[12px]"
-                    required
-                  />
-                </FieldLabel>
-                <FieldLabel label="الجهة / الطرف / التصنيف">
-                  <input
-                    value={newForm.partyName}
-                    onChange={(e) => setNewForm({ ...newForm, partyName: e.target.value })}
-                    className="nmu-input text-[12px]"
-                  />
-                </FieldLabel>
-                <FieldLabel label="التاريخ">
-                  <input
-                    type="date"
-                    value={newForm.refDate}
-                    onChange={(e) => setNewForm({ ...newForm, refDate: e.target.value })}
-                    className="nmu-input text-[12px]"
-                  />
-                </FieldLabel>
-                <FieldLabel label="القيمة / المبلغ (إن وجد)">
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={newForm.amount}
-                    onChange={(e) => setNewForm({ ...newForm, amount: e.target.value })}
-                    className="nmu-input text-[12px]"
-                  />
-                </FieldLabel>
-                <FieldLabel label="الحالة">
-                  <select
-                    value={newForm.status}
-                    onChange={(e) => setNewForm({ ...newForm, status: e.target.value })}
-                    className="nmu-input text-[12px]"
-                  >
-                    <option value="نشط">نشط</option>
-                    <option value="مسودة">مسودة</option>
-                    <option value="معتمد">معتمد</option>
-                    <option value="مكتمل">مكتمل</option>
-                  </select>
-                </FieldLabel>
-                <FieldLabel label="ملاحظات">
-                  <input
-                    value={newForm.notes}
-                    onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
-                    className="nmu-input text-[12px]"
-                  />
-                </FieldLabel>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddForm(false)}
-                  className="nmu-btn-secondary py-1.5 text-[12px]"
-                >
-                  إلغاء
-                </button>
-                <button type="submit" disabled={saving} className="nmu-btn-primary py-1.5 text-[12px]">
-                  {saving ? "جاري الحفظ..." : "حفظ السجل"}
-                </button>
-              </div>
-            </form>
+            <div className="print:hidden">
+              <DynamicDocTypeForm
+                docType={activeTab.linkTo}
+                titleAr={activeTab.label}
+                submitting={saving}
+                onSubmit={handleCreateUniversalRecord}
+                onCancel={() => setShowAddForm(false)}
+              />
+            </div>
+          )}
+
+          {inspectRecord && inspectRecord.dataJson && (
+            <div className="print:hidden">
+              <DynamicDocTypeForm
+                docType={activeTab.linkTo}
+                titleAr={`${activeTab.label} — ${inspectRecord.code}`}
+                initialValues={(() => {
+                  try {
+                    return JSON.parse(inspectRecord.dataJson || "{}");
+                  } catch {
+                    return {};
+                  }
+                })()}
+                readOnly
+                onSubmit={() => {}}
+                onCancel={() => setInspectRecord(null)}
+              />
+            </div>
           )}
 
           <div className="overflow-x-auto border border-[#E8ECF2] rounded-[8px]">
@@ -615,7 +557,19 @@ export function ErpWorkspaceView({
                 ) : (
                   filteredRecords.map((r) => (
                     <tr key={r.id} className="hover:bg-[#F8F9FC]">
-                      <td className="py-2 px-3 font-mono font-bold text-[#931A23]">{r.code}</td>
+                      <td className="py-2 px-3 font-mono font-bold text-[#931A23]">
+                        {r.dataJson ? (
+                          <button
+                            type="button"
+                            onClick={() => setInspectRecord(r)}
+                            className="hover:underline"
+                          >
+                            {r.code}
+                          </button>
+                        ) : (
+                          r.code
+                        )}
+                      </td>
                       <td className="py-2 px-3">
                         <p className="font-bold text-[#0F2239]">{r.title}</p>
                         {r.notes && <p className="text-[11px] text-[#6B7787]">{r.notes}</p>}

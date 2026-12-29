@@ -33,6 +33,7 @@ import {
 import { formatEGP, EMPLOYMENT_TYPE_LABELS, ATTENDANCE_STATUS_LABELS, PERMISSION_STATUS_LABELS } from "@/lib/format";
 import { ShiftAttendanceWorkspace } from "@/components/hr/ShiftAttendanceWorkspace";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
+import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 
 type HrWorkspaceId =
   | "hr"
@@ -168,6 +169,7 @@ function HrWorkspacesInner() {
   const [empSearch, setEmpSearch] = useState("");
   const [empDeptFilter, setEmpDeptFilter] = useState("");
   const [statementEmp, setStatementEmp] = useState<any>(null);
+  const [inspectEmp, setInspectEmp] = useState<any>(null);
   const [slipPreview, setSlipPreview] = useState<any>(null);
 
   // Attendance Reports filters
@@ -177,43 +179,6 @@ function HrWorkspacesInner() {
   const [repDept, setRepDept] = useState("");
   const [repEmp, setRepEmp] = useState("");
   const [repData, setRepData] = useState<any>(null);
-
-  // Forms (with exact NMU Employee custom fields!)
-  const [empForm, setEmpForm] = useState({
-    fullName: "",
-    nationalId: "",
-    email: "",
-    phone: "",
-    gender: "ذكر",
-    employmentType: "FULL_TIME",
-    departmentId: "",
-    designation: "",
-    gradeId: "",
-    shiftId: "",
-    costCenterId: "",
-    requiredWorkingDays: "22",
-    salaryPercent: "100",
-    baseSalary: "9500",
-    socialInsuranceNo: "",
-    joiningDate: "2026-12-28",
-  });
-
-  const [permForm, setPermForm] = useState({
-    employeeId: "",
-    permissionType: "MORNING",
-    permissionDate: "2026-12-28",
-    fromTime: "09:00",
-    toTime: "11:00",
-    reason: "",
-  });
-
-  const [leaveForm, setLeaveForm] = useState({
-    employeeId: "",
-    leaveTypeId: "",
-    fromDate: "2026-12-28",
-    toDate: "2026-12-29",
-    reason: "",
-  });
 
   const [manualForm, setManualForm] = useState({
     employeeId: "",
@@ -334,13 +299,12 @@ function HrWorkspacesInner() {
   const totalTax = useMemo(() => (data?.salarySlips || []).reduce((s: number, r: any) => s + r.incomeTax, 0), [data]);
   const totalEmpIns = useMemo(() => (data?.salarySlips || []).reduce((s: number, r: any) => s + r.employeeInsurance, 0), [data]);
 
-  async function handleCreateEmployee(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateEmployee(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/hr/employees", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(empForm),
+      body: JSON.stringify({ formData }),
     });
     const out = await res.json();
     setSubmitting(false);
@@ -350,13 +314,12 @@ function HrWorkspacesInner() {
     loadData();
   }
 
-  async function handleCreatePermission(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreatePermission(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/hr/permissions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(permForm),
+      body: JSON.stringify({ formData }),
     });
     const out = await res.json();
     setSubmitting(false);
@@ -384,13 +347,12 @@ function HrWorkspacesInner() {
     loadData();
   }
 
-  async function handleCreateLeave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleCreateLeave(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/hr/leaves", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(leaveForm),
+      body: JSON.stringify({ formData }),
     });
     const out = await res.json();
     setSubmitting(false);
@@ -542,27 +504,42 @@ function HrWorkspacesInner() {
           />
 
           {showCreate === "emp" && (
-            <form onSubmit={handleCreateEmployee} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-4">
-              <p className="text-[13px] font-extrabold text-[#931A23]">إضافة موظف جديد — مطابق لتبويبات NMU Employee</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <FieldLabel label="الاسم الكامل" required><input value={empForm.fullName} onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="الرقم القومي (National ID)" required><input value={empForm.nationalId} onChange={(e) => setEmpForm({ ...empForm, nationalId: e.target.value })} className="nmu-input font-mono" required /></FieldLabel>
-                <FieldLabel label="المسمى الوظيفي" required><input value={empForm.designation} onChange={(e) => setEmpForm({ ...empForm, designation: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="البريد الجامعي"><input type="email" dir="ltr" value={empForm.email} onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })} className="nmu-input text-left bg-[#FFF5F6]" /></FieldLabel>
-                <FieldLabel label="القسم / الكلية"><select value={empForm.departmentId} onChange={(e) => setEmpForm({ ...empForm, departmentId: e.target.value })} className="nmu-input"><option value="">اختر الإدارة</option>{data.departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="التحول الافتراضي (Shift)"><select value={empForm.shiftId} onChange={(e) => setEmpForm({ ...empForm, shiftId: e.target.value })} className="nmu-input"><option value="">اختر الوردية</option>{data.shifts.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></FieldLabel>
-                <FieldLabel label="نوع الوظيفة"><select value={empForm.employmentType} onChange={(e) => setEmpForm({ ...empForm, employmentType: e.target.value })} className="nmu-input"><option value="FULL_TIME">دوام كامل</option><option value="SECONDED">منتدب</option><option value="PART_TIME">دوام جزئي</option></select></FieldLabel>
-                <FieldLabel label="الراتب الأساسي (EGP)"><input type="number" value={empForm.baseSalary} onChange={(e) => setEmpForm({ ...empForm, baseSalary: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="نسبة الراتب (%)"><input type="number" value={empForm.salaryPercent} onChange={(e) => setEmpForm({ ...empForm, salaryPercent: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="أيام العمل المطلوبة"><input type="number" value={empForm.requiredWorkingDays} onChange={(e) => setEmpForm({ ...empForm, requiredWorkingDays: e.target.value })} className="nmu-input" /></FieldLabel>
-                <FieldLabel label="الرقم التأميني"><input value={empForm.socialInsuranceNo} onChange={(e) => setEmpForm({ ...empForm, socialInsuranceNo: e.target.value })} className="nmu-input font-mono" /></FieldLabel>
-                <FieldLabel label="تاريخ الالتحاق"><input type="date" value={empForm.joiningDate} onChange={(e) => setEmpForm({ ...empForm, joiningDate: e.target.value })} className="nmu-input" /></FieldLabel>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowCreate(null)} className="nmu-btn-secondary">إلغاء</button>
-                <button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الموظف</button>
-              </div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Employee"
+              titleAr="الموظف"
+              submitting={submitting}
+              onSubmit={handleCreateEmployee}
+              onCancel={() => setShowCreate(null)}
+            />
+          )}
+
+          {inspectEmp && (
+            <DynamicDocTypeForm
+              docType="Employee"
+              titleAr={`ملف الموظف — ${inspectEmp.fullName} (${inspectEmp.employeeCode})`}
+              initialValues={(() => {
+                try {
+                  return inspectEmp.extraFieldsJson
+                    ? JSON.parse(inspectEmp.extraFieldsJson)
+                    : {
+                        first_name: inspectEmp.fullName,
+                        custom_national_id: inspectEmp.nationalId,
+                        gender: inspectEmp.gender,
+                        date_of_joining: inspectEmp.joiningDate,
+                        designation: inspectEmp.designation,
+                        department: inspectEmp.departmentId || "",
+                        default_shift: inspectEmp.shiftId || "",
+                        company_email: inspectEmp.email || "",
+                        cell_number: inspectEmp.phone || "",
+                      };
+                } catch {
+                  return {};
+                }
+              })()}
+              readOnly
+              onSubmit={() => {}}
+              onCancel={() => setInspectEmp(null)}
+            />
           )}
 
           {statementEmp && (
@@ -597,7 +574,11 @@ function HrWorkspacesInner() {
                 ) : (
                   filteredEmployees.map((emp: any) => (
                     <tr key={emp.id} className="hover:bg-[#F8F9FC]">
-                      <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">{emp.employeeCode}</td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">
+                        <button type="button" onClick={() => setInspectEmp(emp)} className="hover:underline">
+                          {emp.employeeCode}
+                        </button>
+                      </td>
                       <td className="py-2.5 px-3"><p className="font-bold text-[#0F2239]">{emp.fullName}</p><p className="text-[11px] text-[#6B7787]">{emp.designation} • قومي: {emp.nationalId}</p></td>
                       <td className="py-2.5 px-3">{emp.department?.name || "—"}</td>
                       <td className="py-2.5 px-3"><StatusBadge tone={emp.employmentType === "SECONDED" ? "warning" : "success"}>{EMPLOYMENT_TYPE_LABELS[emp.employmentType] || emp.employmentType} ({emp.salaryPercent}%)</StatusBadge></td>
@@ -625,10 +606,7 @@ function HrWorkspacesInner() {
               actions={
                 <button
                   type="button"
-                  onClick={() => {
-                    setLeaveForm((f) => ({ ...f, employeeId: f.employeeId || data.employees[0]?.id || "", leaveTypeId: f.leaveTypeId || data.leaveTypes[0]?.id || "" }));
-                    setShowCreate(showCreate === "leave" ? null : "leave");
-                  }}
+                  onClick={() => setShowCreate(showCreate === "leave" ? null : "leave")}
                   className="nmu-btn-primary py-1.5 text-[12px]"
                 >
                   <Plus className="w-4 h-4" /><span>{showCreate === "leave" ? "إغلاق النموذج" : "تقديم طلب إجازة"}</span>
@@ -636,15 +614,15 @@ function HrWorkspacesInner() {
               }
             />
             {showCreate === "leave" && (
-              <form onSubmit={handleCreateLeave} className="p-4 mb-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <FieldLabel label="الموظف" required><select value={leaveForm.employeeId} onChange={(e) => setLeaveForm({ ...leaveForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-                  <FieldLabel label="نوع الإجازة" required><select value={leaveForm.leaveTypeId} onChange={(e) => setLeaveForm({ ...leaveForm, leaveTypeId: e.target.value })} className="nmu-input" required>{data.leaveTypes.map((lt: any) => <option key={lt.id} value={lt.id}>{lt.name}</option>)}</select></FieldLabel>
-                  <FieldLabel label="من تاريخ"><input type="date" value={leaveForm.fromDate} onChange={(e) => setLeaveForm({ ...leaveForm, fromDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-                  <FieldLabel label="إلى تاريخ"><input type="date" value={leaveForm.toDate} onChange={(e) => setLeaveForm({ ...leaveForm, toDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-                </div>
-                <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">تقديم الطلب</button></div>
-              </form>
+              <div className="mb-4">
+                <DynamicDocTypeForm
+                  docType="Leave Application"
+                  titleAr="طلب اجازة"
+                  submitting={submitting}
+                  onSubmit={handleCreateLeave}
+                  onCancel={() => setShowCreate(null)}
+                />
+              </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
               {data.leaveTypes.map((lt: any) => (
@@ -709,10 +687,7 @@ function HrWorkspacesInner() {
             actions={
               <button
                 type="button"
-                onClick={() => {
-                  setPermForm((f) => ({ ...f, employeeId: f.employeeId || data.employees[0]?.id || "" }));
-                  setShowCreate(showCreate === "perm" ? null : "perm");
-                }}
+                onClick={() => setShowCreate(showCreate === "perm" ? null : "perm")}
                 className="nmu-btn-primary py-1.5 text-[12px]"
               >
                 <Plus className="w-4 h-4" /><span>{showCreate === "perm" ? "إغلاق النموذج" : "إذن موظف جديد"}</span>
@@ -720,17 +695,13 @@ function HrWorkspacesInner() {
             }
           />
           {showCreate === "perm" && (
-            <form onSubmit={handleCreatePermission} className="p-4 rounded-[8px] bg-[#FFFDFD] border border-[#931A23]/25 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <FieldLabel label="الموظف" required><select value={permForm.employeeId} onChange={(e) => setPermForm({ ...permForm, employeeId: e.target.value })} className="nmu-input" required>{data.employees.map((e: any) => <option key={e.id} value={e.id}>{e.fullName}</option>)}</select></FieldLabel>
-                <FieldLabel label="النوع"><select value={permForm.permissionType} onChange={(e) => setPermForm({ ...permForm, permissionType: e.target.value })} className="nmu-input"><option value="MORNING">صباحي</option><option value="EVENING">مسائي</option></select></FieldLabel>
-                <FieldLabel label="التاريخ"><input type="date" value={permForm.permissionDate} onChange={(e) => setPermForm({ ...permForm, permissionDate: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="من"><input type="time" value={permForm.fromTime} onChange={(e) => setPermForm({ ...permForm, fromTime: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="إلى"><input type="time" value={permForm.toTime} onChange={(e) => setPermForm({ ...permForm, toTime: e.target.value })} className="nmu-input" required /></FieldLabel>
-                <FieldLabel label="السبب"><input value={permForm.reason} onChange={(e) => setPermForm({ ...permForm, reason: e.target.value })} className="nmu-input" /></FieldLabel>
-              </div>
-              <div className="flex justify-end"><button type="submit" disabled={submitting} className="nmu-btn-primary">حفظ الإذن</button></div>
-            </form>
+            <DynamicDocTypeForm
+              docType="Employee Permission"
+              titleAr="إذن الموظف"
+              submitting={submitting}
+              onSubmit={handleCreatePermission}
+              onCancel={() => setShowCreate(null)}
+            />
           )}
           <table className="w-full text-[12.5px]">
             <thead>

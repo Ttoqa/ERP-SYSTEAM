@@ -18,10 +18,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية الإضافة" }, { status: 403 });
     }
     const body = await req.json();
-    const { employeeId, permissionType, permissionDate, fromTime, toTime, reason } = body;
-    if (!employeeId || !permissionDate || !fromTime || !toTime) {
-      return NextResponse.json({ error: "يرجى استيفاء بيانات الإذن بالكامل" }, { status: 400 });
+    const raw: Record<string, unknown> =
+      body.formData && typeof body.formData === "object" ? body.formData : body;
+    const empInput = String(body.employeeId || raw.employee || "").trim();
+    const permissionDate = String(body.permissionDate || raw.permission_date || raw.date || new Date().toISOString().slice(0, 10));
+    const fromTime = String(body.fromTime || raw.from_time || "09:00").slice(0, 5);
+    const toTime = String(body.toTime || raw.to_time || "11:00").slice(0, 5);
+    const reason = String(body.reason || raw.reason || raw.notes || "").trim();
+    const rawType = String(body.permissionType || raw.permission_type || "MORNING");
+    const permissionType =
+      rawType.includes("Evening") || rawType.includes("مسائ") || rawType === "EVENING"
+        ? "EVENING"
+        : "MORNING";
+
+    if (!empInput || !permissionDate) {
+      return NextResponse.json({ error: "يرجى اختيار الموظف وتاريخ الإذن" }, { status: 400 });
     }
+
+    const emp = await prisma.employee.findFirst({
+      where: { OR: [{ id: empInput }, { employeeCode: empInput }, { fullName: empInput }] },
+    });
+    if (!emp) {
+      return NextResponse.json({ error: "الموظف غير مسجل في دليل الموظفين" }, { status: 400 });
+    }
+    const employeeId = emp.id;
 
     const settings = await prisma.companySettings.findUnique({ where: { id: "nmu-default" } });
     const month = String(permissionDate).slice(0, 7);
@@ -36,8 +56,6 @@ export async function POST(req: Request) {
       return (h || 0) * 60 + (m || 0);
     };
     const durationMinutes = Math.max(15, toMins(toTime) - toMins(fromTime));
-
-    const emp = await prisma.employee.findUnique({ where: { id: employeeId } });
 
     const permission = await prisma.employeePermission.create({
       data: {
