@@ -1,4 +1,4 @@
-# Production Multi-Stage Dockerfile for NMU ERP (New Mansoura University)
+# Production Multi-Stage Dockerfile for NMU ERP (Railway + On-Premise Docker)
 FROM node:20-alpine AS base
 WORKDIR /app
 RUN apk add --no-cache openssl libc6-compat
@@ -10,14 +10,13 @@ RUN npm ci
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Switch Prisma provider to PostgreSQL inside production container
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
 RUN cp prisma/schema.postgresql.prisma prisma/schema.prisma \
   && npx prisma generate \
   && npm run build
 
 FROM base AS runner
 ENV NODE_ENV=production
-ENV PORT=3000
 WORKDIR /app
 
 COPY --from=builder /app/package.json ./package.json
@@ -32,4 +31,4 @@ RUN mkdir -p /app/.uploads && chown -R node:node /app/.uploads
 USER node
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma db push --skip-generate && npm run start"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && npx tsx prisma/seed-if-empty.ts && npx next start -H 0.0.0.0 -p ${PORT:-3000}"]

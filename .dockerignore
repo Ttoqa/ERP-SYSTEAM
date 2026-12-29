@@ -1,0 +1,14 @@
+node_modules
+.next
+.next-build
+.git
+.gitignore
+.uploads
+backups
+prisma/dev.db
+prisma/dev.db-journal
+*.pptx
+.env
+.env.local
+.env.production
+npm-debug.log*
