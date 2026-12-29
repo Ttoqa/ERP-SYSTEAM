@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(req: Request) {
   try {
@@ -77,6 +78,15 @@ export async function POST(req: Request) {
           credit: Number(l.credit || 0),
           remarks: l.description || String(body.remarks || raw.user_remark || code),
         })),
+      });
+
+      await logAudit({
+        docType: "Journal Entry",
+        docId: je.id,
+        docCode: je.code,
+        action: "SUBMITTED",
+        session,
+        details: `ترحيل قيد يومية ${je.code} بإجمالي ${totalDebit.toLocaleString("ar-EG")} ج.م (${lines.length} أطراف)${je.remarks ? ` — ${je.remarks}` : ""}`,
       });
 
       return NextResponse.json({ journalEntry: je }, { status: 201 });
@@ -183,6 +193,15 @@ export async function POST(req: Request) {
         await prisma.gLEntry.createMany({ data: glData });
       }
 
+      await logAudit({
+        docType: "Purchase Invoice",
+        docId: inv.id,
+        docCode: inv.code,
+        action: "CREATED",
+        session,
+        details: `إصدار فاتورة مشتريات ${inv.code} للمورد «${supplier.name}» — صافي مستحق ${netPayable.toLocaleString("ar-EG")} ج.م (نموذج 41: ${withholdingTaxAmount.toLocaleString("ar-EG")} ج.م)`,
+      });
+
       return NextResponse.json({ purchaseInvoice: inv }, { status: 201 });
     }
 
@@ -270,6 +289,15 @@ export async function POST(req: Request) {
         await prisma.gLEntry.createMany({ data: glData });
       }
 
+      await logAudit({
+        docType: "Sales Invoice",
+        docId: inv.id,
+        docCode: inv.code,
+        action: "CREATED",
+        session,
+        details: `إصدار فاتورة مبيعات / ETA رقم ${inv.code} للعميل «${inv.customerName}» بإجمالي ${totalAmount.toLocaleString("ar-EG")} ج.م (حالة ETA: ${inv.etaStatus})`,
+      });
+
       return NextResponse.json({ salesInvoice: inv }, { status: 201 });
     }
 
@@ -319,6 +347,15 @@ export async function POST(req: Request) {
         ],
       });
 
+      await logAudit({
+        docType: "Payment Entry",
+        docId: payment.id,
+        docCode: payment.code,
+        action: "SUBMITTED",
+        session,
+        details: `ترحيل ${paymentType === "PAY" ? "سند صرف" : paymentType === "RECEIVE" ? "سند قبض" : "تحويل داخلي"} رقم ${payment.code} بمبلغ ${amount.toLocaleString("ar-EG")} ج.م${payment.partyName ? ` — الطرف: ${payment.partyName}` : ""}`,
+      });
+
       return NextResponse.json({ payment }, { status: 201 });
     }
 
@@ -330,6 +367,14 @@ export async function POST(req: Request) {
           etaStatus: body.etaStatus,
           etaCancellationReason: body.etaCancellationReason || null,
         },
+      });
+      await logAudit({
+        docType: "Sales Invoice",
+        docId: updated.id,
+        docCode: updated.code,
+        action: "UPDATED",
+        session,
+        details: `تحديث حالة الفاتورة الإلكترونية ETA إلى ${updated.etaStatus}${updated.etaCancellationReason ? ` — السبب: ${updated.etaCancellationReason}` : ""}`,
       });
       return NextResponse.json({ salesInvoice: updated });
     }
@@ -357,6 +402,14 @@ export async function POST(req: Request) {
           currency: String(body.currency || raw.account_currency || "EGP"),
         },
       });
+      await logAudit({
+        docType: "Account",
+        docId: acc.id,
+        docCode: acc.accountNumber,
+        action: "CREATED",
+        session,
+        details: `إضافة حساب جديد للشجرة المحاسبية: ${acc.accountNumber} — ${acc.name} (${acc.rootType})`,
+      });
       return NextResponse.json({ account: acc }, { status: 201 });
     }
 
@@ -381,6 +434,16 @@ export async function POST(req: Request) {
             include: { costCenter: true, account: true },
           });
         }
+        if (lastBudget) {
+          await logAudit({
+            docType: "Budget",
+            docId: lastBudget.id,
+            docCode: `${fiscalYear}`,
+            action: "UPDATED",
+            session,
+            details: `تحديث بنود الموازنة التقديرية للسنة المالية ${fiscalYear} (${rawBudgetRows.length} بنود)`,
+          });
+        }
         return NextResponse.json({ budget: lastBudget }, { status: 201 });
       }
 
@@ -401,6 +464,14 @@ export async function POST(req: Request) {
           remarks: body.remarks || null,
         },
         include: { costCenter: true, account: true },
+      });
+      await logAudit({
+        docType: "Budget",
+        docId: budget.id,
+        docCode: `${fiscalYear}`,
+        action: "UPDATED",
+        session,
+        details: `اعتماد/تحديث موازنة الحساب «${budget.account.name}» لمركز التكلفة «${budget.costCenter.name}» بمبلغ ${Number(body.budgetAmount || 0).toLocaleString("ar-EG")} ج.م`,
       });
       return NextResponse.json({ budget }, { status: 201 });
     }

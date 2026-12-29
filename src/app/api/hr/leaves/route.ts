@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(req: Request) {
   try {
@@ -59,6 +60,15 @@ export async function POST(req: Request) {
       include: { employee: { include: { department: true } }, leaveType: true },
     });
 
+    await logAudit({
+      docType: "Leave Application",
+      docId: application.id,
+      docCode: application.code,
+      action: "CREATED",
+      session,
+      details: `تقديم طلب ${leaveType.name} للموظف «${emp.fullName}» من ${fromDate} إلى ${toDate} (${totalDays} يوم)`,
+    });
+
     return NextResponse.json({ application }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "تعذر تقديم طلب الإجازة" }, { status: 400 });
@@ -109,6 +119,15 @@ export async function PATCH(req: Request) {
         },
       });
     }
+
+    await logAudit({
+      docType: "Leave Application",
+      docId: updated.id,
+      docCode: updated.code,
+      action: status === "APPROVED" ? "APPROVED" : status === "REJECTED" ? "REJECTED" : "UPDATED",
+      session,
+      details: `${status === "APPROVED" ? "اعتماد" : status === "REJECTED" ? "رفض" : "تحديث"} طلب ${updated.leaveType.name} للموظف «${updated.employee.fullName}» (${updated.fromDate} ← ${updated.toDate})`,
+    });
 
     return NextResponse.json({ application: updated });
   } catch {

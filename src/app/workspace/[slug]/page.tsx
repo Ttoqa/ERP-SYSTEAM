@@ -18,6 +18,7 @@ import { KpiCard, SectionHeader, StatusBadge, FieldLabel, Toast } from "@/compon
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
 import { NMU_WORKSPACES } from "@/lib/workspaces";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
+import { AuditLogsViewer } from "@/components/AuditLogsViewer";
 
 type AdminSlug = "quality" | "support" | "users" | "tools" | "build";
 
@@ -321,35 +322,14 @@ export default function AdminWorkspacePage() {
             </tbody>
           </table>
 
-          {(sysData?.recentAudits || []).length > 0 && (
-            <div className="pt-4 border-t border-[#E8ECF2] space-y-2">
-              <p className="text-[13px] font-extrabold text-[#0F2239]">سجل التدقيق الحديث للنظام (System Audit Trail)</p>
-              <div className="overflow-x-auto border border-[#E8ECF2] rounded-[8px]">
-                <table className="w-full text-[11.5px]">
-                  <thead>
-                    <tr className="bg-[#F7F8FA] border-b border-[#E8ECF2]">
-                      <th className="py-2 px-3 text-right">الوقت</th>
-                      <th className="py-2 px-3 text-right">المستخدم</th>
-                      <th className="py-2 px-3 text-right">العملية</th>
-                      <th className="py-2 px-3 text-right">المستند</th>
-                      <th className="py-2 px-3 text-right">التفاصيل</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E8ECF2]">
-                    {(sysData?.recentAudits || []).slice(0, 15).map((a: any) => (
-                      <tr key={a.id}>
-                        <td className="py-1.5 px-3 font-mono text-[#6B7787]">{new Date(a.createdAt).toLocaleString("ar-EG")}</td>
-                        <td className="py-1.5 px-3 font-bold">{a.actorName}</td>
-                        <td className="py-1.5 px-3"><StatusBadge tone="neutral">{a.action}</StatusBadge></td>
-                        <td className="py-1.5 px-3 font-mono text-[#931A23]">{a.docType} {a.docCode || ""}</td>
-                        <td className="py-1.5 px-3 text-[#556171]">{a.details || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          <div className="pt-4 border-t border-[#E8ECF2]">
+            <AuditLogsViewer
+              defaultModule="all"
+              title="سجل التدقيق والنشاط لجميع أقسام المنظومة (System Audit Trail)"
+              subtitle="يعرض كل التعديلات في المستخدمين والموارد البشرية والرواتب والمحاسبة والمخازن والمشتريات والأصول"
+              compact
+            />
+          </div>
         </div>
       );
     }

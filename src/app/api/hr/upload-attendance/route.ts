@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 
 /**
  * Exact `Upload Attendance` (`رفع الحضور`) tool from erp.nmu.edu.eg:
@@ -144,6 +145,15 @@ export async function POST(req: Request) {
       });
       imported++;
     }
+
+    await logAudit({
+      docType: "Upload Attendance",
+      docId: `UPLOAD-${Date.now()}`,
+      docCode: file.name,
+      action: "SUBMITTED",
+      session,
+      details: `رفع ملف حضور «${file.name}»: تم استيراد ${imported} سجل (${skipped} متخطّى)`,
+    });
 
     return NextResponse.json({
       message: `تم رفع ومعالجة ${imported} سجل حضور بنجاح (${skipped} متخطّى)`,

@@ -8,6 +8,7 @@ export async function logAudit(params: {
   action:
     | "CREATED"
     | "UPDATED"
+    | "DELETED"
     | "SUBMITTED"
     | "APPROVED"
     | "REJECTED"
@@ -18,7 +19,8 @@ export async function logAudit(params: {
     | "AUTO_GL_POSTED"
     | "WORKFLOW_STARTED"
     | "DEPRECIATION_POSTED"
-    | "LOGIN";
+    | "LOGIN"
+    | "LOGOUT";
   session?: SessionPayload | null;
   details?: string | null;
 }) {

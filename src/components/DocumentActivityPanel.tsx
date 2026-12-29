@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "@/components/UiPrimitives";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
+import { AUDIT_ACTION_LABELS } from "@/lib/auditMeta";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -26,25 +27,12 @@ interface DocumentActivityPanelProps {
   docTitle?: string;
   amount?: number;
   href?: string;
+  refreshKey?: number;
   onNotify?: (msg: string, tone?: "navy" | "success" | "danger") => void;
   onStatusChanged?: () => void;
 }
 
-const ACTION_LABELS: Record<string, string> = {
-  CREATED: "إنشاء المستند",
-  UPDATED: "تعديل البيانات",
-  SUBMITTED: "ترحيل واعتماد",
-  APPROVED: "اعتماد مرحلة",
-  REJECTED: "رفض المستند",
-  CANCELLED: "إلغاء المستند",
-  ATTACHMENT_ADDED: "إضافة مرفق",
-  ATTACHMENT_DELETED: "حذف مرفق",
-  CONVERTED: "تحويل آلي بين الموديولات",
-  AUTO_GL_POSTED: "ترحيل قيد محاسبي آلي",
-  WORKFLOW_STARTED: "إرسال لمسار الاعتماد",
-  DEPRECIATION_POSTED: "ترحيل الإهلاك الشهري",
-  LOGIN: "تسجيل دخول",
-};
+const ACTION_LABELS = AUDIT_ACTION_LABELS;
 
 export function DocumentActivityPanel({
   docType,
@@ -53,6 +41,7 @@ export function DocumentActivityPanel({
   docTitle,
   amount = 0,
   href,
+  refreshKey = 0,
   onNotify,
   onStatusChanged,
 }: DocumentActivityPanelProps) {
@@ -82,7 +71,7 @@ export function DocumentActivityPanel({
 
   useEffect(() => {
     if (docType && docId) loadActivity();
-  }, [docType, docId, loadActivity]);
+  }, [docType, docId, refreshKey, loadActivity]);
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -345,14 +334,14 @@ export function DocumentActivityPanel({
         {audits.length === 0 ? (
           <p className="text-[12px] text-[#6B7787]">سيتم تسجيل كل تعديل واعتماد ومرفق تلقائياً هنا.</p>
         ) : (
-          <ul className="space-y-2 max-h-[175px] overflow-y-auto">
+          <ul className="space-y-2 max-h-[260px] overflow-y-auto">
             {audits.map((a) => (
               <li key={a.id} className="text-[11.5px] border-r-2 border-[#931A23]/50 pr-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-[#0F2239]">
                     {ACTION_LABELS[a.action] || a.action}
                   </span>
-                  <span className="text-[10px] font-mono text-[#6B7787] inline-flex items-center gap-0.5">
+                  <span className="text-[10px] font-mono text-[#6B7787] inline-flex items-center gap-0.5 shrink-0">
                     <Clock className="w-2.5 h-2.5" />
                     {new Date(a.createdAt).toLocaleString("ar-EG", {
                       month: "short",
@@ -362,7 +351,7 @@ export function DocumentActivityPanel({
                     })}
                   </span>
                 </div>
-                <p className="text-[#556171]">{a.details || "—"}</p>
+                <p className="text-[#556171] whitespace-pre-line leading-relaxed">{a.details || "—"}</p>
                 <p className="text-[10px] text-[#94A0B0]">بواسطة: {a.actorName}</p>
               </li>
             ))}

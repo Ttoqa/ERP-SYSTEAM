@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 export async function GET() {
   const permissions = await prisma.employeePermission.findMany({
@@ -76,6 +77,15 @@ export async function POST(req: Request) {
       include: { employee: { include: { department: true } } },
     });
 
+    await logAudit({
+      docType: "Employee Permission",
+      docId: permission.id,
+      docCode: permission.code,
+      action: "CREATED",
+      session,
+      details: `تسجيل إذن ${permission.permissionType === "MORNING" ? "صباحي" : "مسائي"} للموظف «${emp.fullName}» بتاريخ ${permissionDate} (${fromTime} - ${toTime})`,
+    });
+
     return NextResponse.json({ permission }, { status: 201 });
   } catch (err) {
     console.error("Permission POST error:", err);
@@ -128,6 +138,25 @@ export async function PATCH(req: Request) {
         },
       });
     }
+
+    await logAudit({
+      docType: "Employee Permission",
+      docId: updated.id,
+      docCode: updated.code,
+      action:
+        nextStatus === "APPROVED"
+          ? "APPROVED"
+          : nextStatus === "REJECTED"
+            ? "REJECTED"
+            : "SUBMITTED",
+      session,
+      details:
+        nextStatus === "APPROVED"
+          ? `اعتماد نهائي لإذن الموظف «${updated.employee.fullName}» (${updated.permissionDate}) وربطه بسجل الحضور`
+          : nextStatus === "REJECTED"
+            ? `رفض إذن الموظف «${updated.employee.fullName}» (${updated.permissionDate})`
+            : `اعتماد أول لإذن الموظف «${updated.employee.fullName}» وإرساله للمعتمد الثاني`,
+    });
 
     return NextResponse.json({ permission: updated });
   } catch (err) {

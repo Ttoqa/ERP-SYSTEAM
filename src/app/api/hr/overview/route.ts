@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  extractFieldAuditFromExtra,
+  mergeHistoricalAuditLogs,
+} from "@/lib/employeeFieldAudit";
 
 export async function GET(req: Request) {
   try {
@@ -24,6 +28,7 @@ export async function GET(req: Request) {
       penalties,
       policies,
       salarySlips,
+      employeeUpdateLogs,
     ] = await Promise.all([
       prisma.companySettings.findUnique({ where: { id: "nmu-default" } }),
       prisma.department.findMany({ orderBy: { code: "asc" } }),
@@ -71,7 +76,24 @@ export async function GET(req: Request) {
         include: { employee: { include: { department: true, grade: true } } },
         orderBy: { code: "asc" },
       }),
+      prisma.auditLog.findMany({
+        where: { docType: "Employee", action: "UPDATED" },
+        orderBy: { createdAt: "desc" },
+      }),
     ]);
+
+    const empLogsById: Record<string, typeof employeeUpdateLogs> = {};
+    for (const log of employeeUpdateLogs) {
+      if (!empLogsById[log.docId]) empLogsById[log.docId] = [];
+      empLogsById[log.docId].push(log);
+    }
+    const enrichedEmployees = employees.map((emp) => ({
+      ...emp,
+      fieldAudit: mergeHistoricalAuditLogs(
+        extractFieldAuditFromExtra(emp.extraFieldsJson),
+        empLogsById[emp.id] || []
+      ),
+    }));
 
     // Build daily attendance trend chart data
     const dateMap: Record<string, { date: string; present: number; absent: number; leave: number; late: number }> = {};
@@ -97,7 +119,7 @@ export async function GET(req: Request) {
       grades,
       shifts,
       costCenters,
-      employees,
+      employees: enrichedEmployees,
       attendances,
       checkins,
       manualEntries,

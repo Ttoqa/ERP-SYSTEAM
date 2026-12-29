@@ -59,3 +59,12 @@ export interface DocTypeSchemaApiResponse {
   schema: DocTypeSchema | null;
   linkOptions: Record<string, LinkOption[]>;
 }
+
+export interface FieldAuditEntry {
+  by: string;
+  role?: string;
+  at: string;
+  oldVal?: string;
+  newVal?: string;
+  label?: string;
+}

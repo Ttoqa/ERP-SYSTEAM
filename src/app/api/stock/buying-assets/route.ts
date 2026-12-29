@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 /**
  * Handles Buying (Material Request, Purchase Order with Egyptian Law 182/2018 methods)
@@ -40,6 +41,14 @@ export async function POST(req: Request) {
           },
         },
         include: { department: true, items: { include: { item: true } } },
+      });
+      await logAudit({
+        docType: "Material Request",
+        docId: mr.id,
+        docCode: mr.code,
+        action: "CREATED",
+        session,
+        details: `إنشاء طلب أصناف (${mr.requestType}) رقم ${mr.code} بواسطة ${mr.requestedByName}`,
       });
       return NextResponse.json({ materialRequest: mr }, { status: 201 });
     }
@@ -146,6 +155,14 @@ export async function POST(req: Request) {
         },
         include: { supplier: true, costCenter: true, items: { include: { item: true } } },
       });
+      await logAudit({
+        docType: "Purchase Order",
+        docId: po.id,
+        docCode: po.code,
+        action: "CREATED",
+        session,
+        details: `إصدار أمر شراء رقم ${po.code} للمورد «${supplier.name}» (${procurementMethod}) بإجمالي ${totalAmount.toLocaleString("ar-EG")} ج.م`,
+      });
       return NextResponse.json({ purchaseOrder: po }, { status: 201 });
     }
 
@@ -202,6 +219,14 @@ export async function POST(req: Request) {
           extraFieldsJson: body.formData ? JSON.stringify(body.formData) : null,
         },
         include: { department: true, costCenter: true, custodianEmployee: true },
+      });
+      await logAudit({
+        docType: "Asset",
+        docId: asset.id,
+        docCode: asset.code,
+        action: "CREATED",
+        session,
+        details: `تسجيل أصل ثابت جديد «${asset.name}» (${asset.category}) بقيمة ${gross.toLocaleString("ar-EG")} ج.م — الموقع: ${asset.location}`,
       });
       return NextResponse.json({ asset }, { status: 201 });
     }

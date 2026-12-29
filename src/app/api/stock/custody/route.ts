@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 /**
  * Custom `Custody Transfer` (`CUS-TRF-.YYYY.-.#####`) from NMU `stock_item_card` app
@@ -47,6 +48,15 @@ export async function POST(req: Request) {
         toEmployee: true,
         items: { include: { item: true } },
       },
+    });
+
+    await logAudit({
+      docType: "Custody Transfer",
+      docId: transfer.id,
+      docCode: transfer.code,
+      action: "SUBMITTED",
+      session,
+      details: `نقل عهدة من «${transfer.fromEmployee.fullName}» إلى «${transfer.toEmployee.fullName}» — الصنف: ${transfer.items[0]?.item?.name || itemId} (الكمية: ${Math.max(1, Number(qty || 1))})`,
     });
 
     return NextResponse.json({ transfer }, { status: 201 });

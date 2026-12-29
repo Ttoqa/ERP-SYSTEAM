@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { calculateEgyptianSalarySlip } from "@/lib/payroll";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 export async function POST(req: Request) {
   try {
@@ -43,6 +44,14 @@ export async function POST(req: Request) {
         },
         include: { employee: { include: { department: true } }, penaltyType: true },
       });
+      await logAudit({
+        docType: "Employee Penalty",
+        docId: penalty.id,
+        docCode: penalty.code,
+        action: "CREATED",
+        session,
+        details: `تسجيل جزاء «${pType.name}» على الموظف «${emp.fullName}» لشهر ${penalty.applicableMonth} بقيمة ${calculatedAmount.toLocaleString("ar-EG")} ج.م`,
+      });
       return NextResponse.json({ penalty }, { status: 201 });
     }
 
@@ -61,6 +70,14 @@ export async function POST(req: Request) {
           effectiveFrom: body.effectiveFrom || new Date().toISOString().slice(0, 10),
           isActive: true,
         },
+      });
+      await logAudit({
+        docType: "Salary Policy",
+        docId: policy.id,
+        docCode: policy.policyKind,
+        action: "CREATED",
+        session,
+        details: `إضافة سياسة ${policy.policyKind === "BONUS" ? "مكافأة" : "بدل"} جديدة: «${policy.name}» (${policy.calculationBase === "FIXED" ? `${policy.fixedAmount} ج.م` : `${policy.ratePercent}%`})`,
       });
       return NextResponse.json({ policy }, { status: 201 });
     }
@@ -220,6 +237,16 @@ export async function POST(req: Request) {
           });
         }
       }
+
+      const totalNet = Math.round(createdSlips.reduce((s, r) => s + r.netPay, 0) * 100) / 100;
+      await logAudit({
+        docType: "Payroll Entry",
+        docId: `${month}-${slipType}`,
+        docCode: journalCode || `PAYROLL-${month}`,
+        action: journalCode ? "AUTO_GL_POSTED" : "SUBMITTED",
+        session,
+        details: `إصدار مسيّر رواتب شهر ${month} (${slipType}) لعدد ${createdSlips.length} موظف بصافي ${totalNet.toLocaleString("ar-EG")} ج.م${journalCode ? ` — قيد محاسبي آلي: ${journalCode}` : ""}`,
+      });
 
       return NextResponse.json({ slips: createdSlips, journalCode }, { status: 201 });
     }

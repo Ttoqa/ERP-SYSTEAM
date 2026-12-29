@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
@@ -274,6 +275,14 @@ export async function POST(req: Request) {
           is24Hour: Boolean(body.is24Hour),
         },
       });
+      await logAudit({
+        docType: "Shift Type",
+        docId: shift.id,
+        docCode: shift.name,
+        action: "CREATED",
+        session,
+        details: `إنشاء وردية عمل جديدة «${shift.name}» (${shift.startTime} - ${shift.endTime})`,
+      });
       return NextResponse.json({ shift }, { status: 201 });
     }
 
@@ -352,6 +361,15 @@ export async function POST(req: Request) {
         await prisma.shiftType.updateMany({ data: { lastSyncOfCheckin: nowStr } });
       }
 
+      await logAudit({
+        docType: "Attendance",
+        docId: shiftId || "ALL",
+        docCode: "AUTO-ATT",
+        action: "SUBMITTED",
+        session,
+        details: `معالجة الحضور التلقائي لعدد ${processed} سجل من بصمات الموظفين`,
+      });
+
       return NextResponse.json({ message: `تم معالجة الحضور التلقائي لـ ${processed} سجل بنجاح`, processed });
     }
 
@@ -388,6 +406,14 @@ export async function POST(req: Request) {
         include: { employee: true, shift: true },
       });
       await prisma.employee.update({ where: { id: body.employeeId }, data: { shiftId: body.shiftId } });
+      await logAudit({
+        docType: "Shift Assignment",
+        docId: sa.id,
+        docCode: sa.code,
+        action: "CREATED",
+        session,
+        details: `تخصيص الوردية «${sa.shift.name}» للموظف «${sa.employee.fullName}» اعتباراً من ${sa.startDate}`,
+      });
       return NextResponse.json({ shiftAssignment: sa }, { status: 201 });
     }
 
@@ -415,6 +441,14 @@ export async function POST(req: Request) {
           await prisma.employee.update({ where: { id: reqItem.employeeId }, data: { shiftId: reqItem.shiftId } });
           count++;
         }
+        await logAudit({
+          docType: "Shift Request",
+          docId: "BULK",
+          docCode: "BULK-SRQ",
+          action: "APPROVED",
+          session,
+          details: `اعتماد ومعالجة ${count} طلب تغيير فترة تلقائياً`,
+        });
         return NextResponse.json({ message: `تم اعتماد ومعالجة ${count} طلب تغيير فترة تلقائياً`, count });
       }
 
@@ -437,6 +471,14 @@ export async function POST(req: Request) {
           });
           count++;
         }
+        await logAudit({
+          docType: "Shift Schedule Assignment",
+          docId: "BULK",
+          docCode: "BULK-SSA",
+          action: "CREATED",
+          session,
+          details: `تخصيص جدول الفترات لعدد ${count} موظف جماعياً`,
+        });
         return NextResponse.json({ message: `تم تخصيص جدول الفترات لـ ${count} موظف بنجاح`, count }, { status: 201 });
       }
 
@@ -458,6 +500,14 @@ export async function POST(req: Request) {
         await prisma.employee.update({ where: { id: empId }, data: { shiftId: body.shiftId } });
         count++;
       }
+      await logAudit({
+        docType: "Shift Assignment",
+        docId: "BULK",
+        docCode: "BULK-SHA",
+        action: "CREATED",
+        session,
+        details: `تخصيص الفترة لعدد ${count} موظف جماعياً اعتباراً من ${body.startDate || ""}`,
+      });
       return NextResponse.json({ message: `تم تخصيص الفترة لـ ${count} موظف بنجاح`, count }, { status: 201 });
     }
 
@@ -472,6 +522,14 @@ export async function POST(req: Request) {
         },
         include: { shift: true },
       });
+      await logAudit({
+        docType: "Shift Schedule",
+        docId: schedule.id,
+        docCode: schedule.name,
+        action: "CREATED",
+        session,
+        details: `إنشاء جدول فترات «${schedule.name}» مرتبط بوردية «${schedule.shift.name}»`,
+      });
       return NextResponse.json({ schedule }, { status: 201 });
     }
 
@@ -484,6 +542,15 @@ export async function POST(req: Request) {
           enabled: body.enabled !== false,
           createShiftsAfter: body.createShiftsAfter || null,
         },
+        include: { employee: true, shiftSchedule: true },
+      });
+      await logAudit({
+        docType: "Shift Schedule Assignment",
+        docId: ssa.id,
+        docCode: ssa.code,
+        action: "CREATED",
+        session,
+        details: `تخصيص جدول الفترات «${ssa.shiftSchedule.name}» للموظف «${ssa.employee.fullName}»`,
       });
       return NextResponse.json({ shiftScheduleAssignment: ssa }, { status: 201 });
     }
@@ -502,6 +569,14 @@ export async function POST(req: Request) {
           reason: body.reason || null,
         },
         include: { employee: true, shift: true },
+      });
+      await logAudit({
+        docType: "Shift Request",
+        docId: sr.id,
+        docCode: sr.code,
+        action: "CREATED",
+        session,
+        details: `تقديم طلب تغيير وردية للموظف «${sr.employee.fullName}» إلى «${sr.shift.name}» (${sr.fromDate} ← ${sr.toDate})`,
       });
       return NextResponse.json({ shiftRequest: sr }, { status: 201 });
     }
@@ -524,6 +599,14 @@ export async function POST(req: Request) {
         });
         await prisma.employee.update({ where: { id: sr.employeeId }, data: { shiftId: sr.shiftId } });
       }
+      await logAudit({
+        docType: "Shift Request",
+        docId: sr.id,
+        docCode: sr.code,
+        action: body.status === "APPROVED" ? "APPROVED" : body.status === "REJECTED" ? "REJECTED" : "UPDATED",
+        session,
+        details: `تحديث حالة طلب تغيير الفترة ${sr.code} إلى ${body.status}`,
+      });
       return NextResponse.json({ shiftRequest: sr });
     }
 
@@ -543,6 +626,14 @@ export async function POST(req: Request) {
           status: "OPEN",
         },
         include: { employee: true },
+      });
+      await logAudit({
+        docType: "Attendance Request",
+        docId: ar.id,
+        docCode: ar.code,
+        action: "CREATED",
+        session,
+        details: `تقديم طلب حضور للموظف «${ar.employee.fullName}» (${ar.fromDate} ← ${ar.toDate})`,
       });
       return NextResponse.json({ attendanceRequest: ar }, { status: 201 });
     }
@@ -570,6 +661,14 @@ export async function POST(req: Request) {
           });
         }
       }
+      await logAudit({
+        docType: "Attendance Request",
+        docId: ar.id,
+        docCode: ar.code,
+        action: body.status === "APPROVED" ? "APPROVED" : body.status === "REJECTED" ? "REJECTED" : "UPDATED",
+        session,
+        details: `تحديث حالة طلب الحضور ${ar.code} إلى ${body.status}`,
+      });
       return NextResponse.json({ attendanceRequest: ar });
     }
 
@@ -610,6 +709,15 @@ export async function POST(req: Request) {
         });
       }
 
+      await logAudit({
+        docType: "Attendance",
+        docId: `BULK-${date}`,
+        docCode: date,
+        action: "SUBMITTED",
+        session,
+        details: `تسجيل حضور جماعي (${status}) لعدد ${employeeIds.length} موظف بتاريخ ${date}`,
+      });
+
       return NextResponse.json({ message: `تم تسجيل الحضور (${status}) لـ ${employeeIds.length} موظف بتاريخ ${date}`, count: employeeIds.length }, { status: 201 });
     }
 
@@ -638,6 +746,14 @@ export async function POST(req: Request) {
         },
         include: { employee: true },
       });
+      await logAudit({
+        docType: "Timesheet",
+        docId: ts.id,
+        docCode: ts.code,
+        action: "CREATED",
+        session,
+        details: `تسجيل ${hours} ساعة عمل للموظف «${ts.employee.fullName}» على مشروع «${ts.project}» بتاريخ ${ts.date}`,
+      });
       return NextResponse.json({ timesheet: ts }, { status: 201 });
     }
 
@@ -647,6 +763,14 @@ export async function POST(req: Request) {
         where: { date: body.date },
         update: { description: body.description },
         create: { date: body.date, description: body.description, fiscalYear: "2026-2027" },
+      });
+      await logAudit({
+        docType: "Holiday List",
+        docId: holiday.id,
+        docCode: holiday.date,
+        action: "CREATED",
+        session,
+        details: `إضافة/تحديث عطلة رسمية: ${holiday.description} (${holiday.date})`,
       });
       return NextResponse.json({ holiday }, { status: 201 });
     }

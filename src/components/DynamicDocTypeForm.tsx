@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Edit3,
   Filter,
+  History,
   Loader2,
   Plus,
   Save,
@@ -17,6 +18,7 @@ import type {
   DocTypeChildColumnSchema,
   DocTypeFieldSchema,
   DocTypeSchema,
+  FieldAuditEntry,
   LinkOption,
   SelectOptionItem,
 } from "@/lib/doctypeSchemaTypes";
@@ -27,7 +29,9 @@ interface DynamicDocTypeFormProps {
   docType: string;
   titleAr?: string;
   initialValues?: Record<string, any>;
+  fieldAudit?: Record<string, FieldAuditEntry>;
   readOnly?: boolean;
+  isExisting?: boolean;
   submitLabel?: string;
   submitting?: boolean;
   onSubmit: (values: Record<string, any>, schema: DocTypeSchema) => Promise<void> | void;
@@ -248,7 +252,9 @@ export function DynamicDocTypeForm({
   docType,
   titleAr,
   initialValues,
+  fieldAudit,
   readOnly = false,
+  isExisting = false,
   submitLabel = "حفظ",
   submitting = false,
   onSubmit,
@@ -331,7 +337,19 @@ export function DynamicDocTypeForm({
   }, [tabs, values]);
 
   function setFieldValue(fieldname: string, val: any) {
-    setValues((prev) => ({ ...prev, [fieldname]: val }));
+    setValues((prev) => {
+      const next = { ...prev, [fieldname]: val };
+      if (
+        docType === "Employee" &&
+        (fieldname === "first_name" || fieldname === "middle_name" || fieldname === "last_name")
+      ) {
+        next.employee_name = [next.first_name, next.middle_name, next.last_name]
+          .map((x) => (x ? String(x).trim() : ""))
+          .filter(Boolean)
+          .join(" ");
+      }
+      return next;
+    });
     if (missingFieldNames.has(fieldname)) {
       setMissingFieldNames((prev) => {
         const next = new Set(prev);
@@ -457,6 +475,48 @@ export function DynamicDocTypeForm({
     setValidationError(null);
     setMissingFieldNames(new Set());
     await onSubmit(values, schema);
+  }
+
+  function renderFieldAuditMeta(fieldname: string) {
+    const info = fieldAudit?.[fieldname];
+    if (!info) return null;
+    const formattedDate = (() => {
+      try {
+        return new Date(info.at).toLocaleString("ar-EG", {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      } catch {
+        return info.at;
+      }
+    })();
+    const hasDiff = info.oldVal !== undefined || info.newVal !== undefined;
+    const oldText = info.oldVal ? info.oldVal : "فارغ";
+    const newText = info.newVal ? info.newVal : "فارغ";
+    const shortOld = oldText.length > 22 ? `${oldText.slice(0, 19)}...` : oldText;
+    const shortNew = newText.length > 22 ? `${newText.slice(0, 19)}...` : newText;
+
+    return (
+      <p
+        className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-[#6B7787] pt-0.5 leading-snug"
+        title={hasDiff ? `السابق: ${oldText} ← الجديد: ${newText}` : undefined}
+      >
+        <History className="w-3 h-3 text-[#931A23]/70 shrink-0" />
+        <span>
+          آخر تعديل:{" "}
+          <strong className="font-semibold text-[#0F2239]">{info.by}</strong>
+        </span>
+        <span className="text-[#CBD5E1]">•</span>
+        <span className="font-mono text-[10px] text-[#6B7787]">{formattedDate}</span>
+        {hasDiff && (
+          <span className="text-[10px] text-[#94A0B0]">
+            ({shortOld} ← {shortNew})
+          </span>
+        )}
+      </p>
+    );
   }
 
   function renderInputControl(f: DocTypeFieldSchema) {
@@ -792,12 +852,18 @@ export function DynamicDocTypeForm({
       <div className="nmu-card p-4 flex flex-wrap items-center justify-between gap-3 bg-white">
         <div className="flex items-center gap-2.5 flex-wrap">
           <h3 className="text-[16px] font-extrabold text-[#0F2239]">
-            {readOnly ? titleAr || schema.ar : `${titleAr || schema.ar} جديد`}
+            {readOnly || isExisting ? titleAr || schema.ar : `${titleAr || schema.ar} جديد`}
           </h3>
           {!readOnly && (
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FDBA74]/50">
-              لم يتم الحفظ
-            </span>
+            isExisting ? (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ECFDF5] text-[#1F7A4D] border border-[#1F7A4D]/30">
+                محفوظ • قابل للتعديل
+              </span>
+            ) : (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#C2410C] border border-[#FDBA74]/50">
+                لم يتم الحفظ
+              </span>
+            )
           )}
           <span className="text-[11px] font-mono text-[#6B7787] bg-[#F7F8FA] px-2 py-0.5 rounded border border-[#E8ECF2]">
             {schema.dt} • {tabs.length} {tabs.length === 1 ? "تبويب" : "تبويبات"}
@@ -953,7 +1019,12 @@ export function DynamicDocTypeForm({
                       <div key={cIdx} className="space-y-3">
                         {colFields.map((f) => {
                           if (f.t === "Check") {
-                            return <div key={f.n}>{renderInputControl(f)}</div>;
+                            return (
+                              <div key={f.n} className="space-y-0.5">
+                                {renderInputControl(f)}
+                                {renderFieldAuditMeta(f.n)}
+                              </div>
+                            );
                           }
                           return (
                             <div key={f.n} className="space-y-1">
@@ -969,6 +1040,7 @@ export function DynamicDocTypeForm({
                                 )}
                               </label>
                               {renderInputControl(f)}
+                              {renderFieldAuditMeta(f.n)}
                             </div>
                           );
                         })}

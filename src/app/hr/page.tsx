@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   Wallet,
   Plus,
+  Edit3,
   Printer,
   CheckCircle2,
   XCircle,
@@ -152,6 +153,151 @@ const EGYPT_TAX_SLABS = [
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+const NEW_EMPLOYEE_TAB: ErpOpenTab = {
+  id: "Employee::new",
+  label: "موظف جديد",
+  linkTo: "EmployeeNew",
+  type: "DocType",
+};
+
+const DB_STATUS_TO_FORM: Record<string, string> = {
+  ACTIVE: "Active",
+  INACTIVE: "Inactive",
+  SUSPENDED: "Suspended",
+  LEFT: "Left",
+};
+
+const DB_EMP_TYPE_TO_FORM: Record<string, string> = {
+  FULL_TIME: "Full-time",
+  PART_TIME: "Part-time",
+  SECONDED: "منتدب",
+  CONTRACT: "Contract",
+};
+
+function buildEmployeeFormValues(emp: any): Record<string, any> {
+  let extra: Record<string, any> = {};
+  if (emp?.extraFieldsJson) {
+    try {
+      const parsed = JSON.parse(emp.extraFieldsJson);
+      if (parsed && typeof parsed === "object") {
+        extra = { ...parsed };
+        delete extra.__fieldAudit;
+      }
+    } catch {
+      extra = {};
+    }
+  }
+  const fallbackNames = String(emp?.fullName || "").trim().split(/\s+/).filter(Boolean);
+  return {
+    naming_series: "HR-EMP-",
+    first_name: extra.first_name ?? fallbackNames[0] ?? "",
+    middle_name: extra.middle_name ?? (fallbackNames.length > 2 ? fallbackNames.slice(1, -1).join(" ") : ""),
+    last_name: extra.last_name ?? (fallbackNames.length > 1 ? fallbackNames[fallbackNames.length - 1] : ""),
+    employee_name: emp?.fullName || extra.employee_name || "",
+    custom_national_id: extra.custom_national_id || emp?.nationalId || "",
+    gender: extra.gender || emp?.gender || "",
+    date_of_birth: extra.date_of_birth || emp?.dateOfBirth || "",
+    date_of_joining: extra.date_of_joining || emp?.joiningDate || "",
+    status: DB_STATUS_TO_FORM[emp?.status] || extra.status || "Active",
+    employment_type: extra.employment_type || DB_EMP_TYPE_TO_FORM[emp?.employmentType] || "",
+    designation: extra.designation || emp?.designation || "",
+    department: extra.department || emp?.departmentId || "",
+    grade: extra.grade || emp?.gradeId || "",
+    default_shift: extra.default_shift || emp?.shiftId || "",
+    payroll_cost_center: extra.payroll_cost_center || emp?.costCenterId || "",
+    company_email: extra.company_email || emp?.email || "",
+    cell_number: extra.cell_number || emp?.phone || "",
+    custom_experience_years: extra.custom_experience_years ?? emp?.experienceYears ?? 0,
+    custom_job_grade_date: extra.custom_job_grade_date || emp?.jobGradeDate || "",
+    custom_required_working_days: extra.custom_required_working_days ?? emp?.requiredWorkingDays ?? 22,
+    custom_salary_percent: extra.custom_salary_percent ?? emp?.salaryPercent ?? 100,
+    ctc: extra.ctc ?? emp?.baseSalary ?? "",
+    bank_name: extra.bank_name || emp?.bankName || "",
+    bank_ac_no: extra.bank_ac_no || emp?.bankAccount || "",
+    custom_bank_code: extra.custom_bank_code || emp?.bankCode || "",
+    custom_swift_code: extra.custom_swift_code || emp?.swiftCode || "",
+    custom_social_insurance_number:
+      extra.custom_social_insurance_number || extra.custom_social_insurance_no || emp?.socialInsuranceNo || "",
+    custom_insurance_date: extra.custom_insurance_date || emp?.insuranceDate || "",
+    health_insurance_no: extra.health_insurance_no || emp?.healthInsuranceNo || "",
+    leave_approver: extra.leave_approver || emp?.leaveApprover || "",
+    ...extra,
+    // Keep canonical DB-synced fields authoritative even if older extraFieldsJson has empty strings
+    naming_series: extra.naming_series || "HR-EMP-",
+    company: extra.company || "جامعة المنصورة الجديدة",
+    ...(extra.first_name ? {} : { first_name: fallbackNames[0] || "" }),
+    ...(extra.middle_name ? {} : { middle_name: fallbackNames.length > 2 ? fallbackNames.slice(1, -1).join(" ") : "" }),
+    ...(extra.last_name ? {} : { last_name: fallbackNames.length > 1 ? fallbackNames[fallbackNames.length - 1] : "" }),
+    ...(extra.custom_national_id ? {} : { custom_national_id: emp?.nationalId || "" }),
+    ...(extra.gender ? {} : { gender: emp?.gender || "" }),
+    ...(extra.date_of_birth ? {} : { date_of_birth: emp?.dateOfBirth || "" }),
+    ...(extra.date_of_joining ? {} : { date_of_joining: emp?.joiningDate || "" }),
+    ...(extra.designation ? {} : { designation: emp?.designation || "" }),
+    ...(emp?.departmentId ? { department: emp.departmentId } : extra.department ? {} : { department: "" }),
+    ...(emp?.gradeId ? { grade: emp.gradeId } : extra.grade ? {} : { grade: "" }),
+    ...(emp?.shiftId ? { default_shift: emp.shiftId } : extra.default_shift ? {} : { default_shift: "" }),
+    ...(emp?.costCenterId ? { payroll_cost_center: emp.costCenterId } : extra.payroll_cost_center ? {} : { payroll_cost_center: "" }),
+    ...(extra.company_email ? {} : { company_email: emp?.email || "" }),
+    ...(extra.cell_number ? {} : { cell_number: emp?.phone || "" }),
+    ...(emp?.fullName ? { employee_name: emp.fullName } : {}),
+    status: DB_STATUS_TO_FORM[emp?.status] || extra.status || "Active",
+    employment_type: DB_EMP_TYPE_TO_FORM[emp?.employmentType] || extra.employment_type || "",
+    ...(emp?.socialInsuranceNo ? { custom_social_insurance_number: emp.socialInsuranceNo } : {}),
+  };
+}
+
+function EmployeeProfileTabView({
+  emp,
+  submitting,
+  activityRefreshKey,
+  onSave,
+  onClose,
+  onNotify,
+  onReload,
+}: {
+  emp: any;
+  submitting: boolean;
+  activityRefreshKey: number;
+  onSave: (empId: string, formData: Record<string, unknown>) => Promise<void>;
+  onClose: () => void;
+  onNotify: (msg: string, tone?: "navy" | "success" | "danger") => void;
+  onReload: () => void;
+}) {
+  const initialValues = useMemo(
+    () => buildEmployeeFormValues(emp),
+    // Recompute only when switching employee or after a server save updates `updatedAt`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [emp.id, emp.updatedAt]
+  );
+
+  return (
+    <div className="space-y-4">
+      <DynamicDocTypeForm
+        key={`${emp.id}-${emp.updatedAt}`}
+        docType="Employee"
+        titleAr={`ملف الموظف — ${emp.fullName} (${emp.employeeCode})`}
+        initialValues={initialValues}
+        fieldAudit={emp.fieldAudit}
+        isExisting
+        submitLabel="حفظ التعديلات"
+        submitting={submitting}
+        onSubmit={(values) => onSave(emp.id, values)}
+        onCancel={onClose}
+      />
+      <DocumentActivityPanel
+        docType="Employee"
+        docId={emp.id}
+        docCode={emp.employeeCode}
+        docTitle={emp.fullName}
+        href="/hr?ws=hr"
+        refreshKey={activityRefreshKey}
+        onNotify={onNotify}
+        onStatusChanged={onReload}
+      />
+    </div>
+  );
+}
+
 function HrWorkspacesInner() {
   const searchParams = useSearchParams();
   const rawWs = searchParams.get("ws") || "hr";
@@ -170,7 +316,7 @@ function HrWorkspacesInner() {
   const [empSearch, setEmpSearch] = useState("");
   const [empDeptFilter, setEmpDeptFilter] = useState("");
   const [statementEmp, setStatementEmp] = useState<any>(null);
-  const [inspectEmp, setInspectEmp] = useState<any>(null);
+  const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const [slipPreview, setSlipPreview] = useState<any>(null);
 
   // Attendance Reports filters
@@ -223,15 +369,15 @@ function HrWorkspacesInner() {
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(`/api/hr/overview?month=${encodeURIComponent(month)}`);
       setData(await res.json());
     } catch {
       notify("تعذر تحميل بيانات الموارد البشرية", "danger");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [month, notify]);
 
@@ -268,6 +414,41 @@ function HrWorkspacesInner() {
     setActiveTabId(tab.id);
     setShowCreate(null);
   }, []);
+
+  const openEmployeeById = useCallback(
+    (empId: string) => {
+      const emp = (data?.employees || []).find((e: any) => e.id === empId);
+      if (!emp) return;
+      handleOpenTab({
+        id: `Employee::profile::${emp.id}`,
+        label: `${emp.employeeCode} — ${emp.fullName}`,
+        linkTo: "EmployeeProfile",
+        type: "DocType",
+      });
+    },
+    [data?.employees, handleOpenTab]
+  );
+
+  // Support deep links: `/hr?ws=hr&empId=<id>` or `/hr?ws=hr&tab=new-employee`
+  const deepLinkEmpId = searchParams.get("empId");
+  const deepLinkTab = searchParams.get("tab");
+  const handledDeepLinkRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    const key = `${ws}::${deepLinkEmpId || ""}::${deepLinkTab || ""}`;
+    if (handledDeepLinkRef.current === key) return;
+    if (deepLinkTab === "new-employee") {
+      handledDeepLinkRef.current = key;
+      handleOpenTab(NEW_EMPLOYEE_TAB);
+      return;
+    }
+    if (deepLinkEmpId && data?.employees?.length) {
+      const found = data.employees.find((e: any) => e.id === deepLinkEmpId);
+      if (found) {
+        handledDeepLinkRef.current = key;
+        openEmployeeById(found.id);
+      }
+    }
+  }, [ws, deepLinkEmpId, deepLinkTab, data?.employees, handleOpenTab, openEmployeeById]);
 
   const handleCloseTab = useCallback(
     (tabId: string) => {
@@ -310,9 +491,54 @@ function HrWorkspacesInner() {
     const out = await res.json();
     setSubmitting(false);
     if (!res.ok) return notify(out.error || "خطأ", "danger");
-    setShowCreate(null);
-    notify(`تم تسجيل الموظف ${out.employee.fullName} بنجاح`);
-    loadData();
+    const createdEmp = out.employee;
+    const profileTab: ErpOpenTab = {
+      id: `Employee::profile::${createdEmp.id}`,
+      label: `${createdEmp.employeeCode} — ${createdEmp.fullName}`,
+      linkTo: "EmployeeProfile",
+      type: "DocType",
+    };
+    await loadData(true);
+    setOpenTabs((prev) => {
+      const withoutNew = prev.filter((t) => t.id !== NEW_EMPLOYEE_TAB.id);
+      return withoutNew.some((t) => t.id === profileTab.id)
+        ? withoutNew
+        : [...withoutNew, profileTab];
+    });
+    setActiveTabId(profileTab.id);
+    setActivityRefreshKey((k) => k + 1);
+    notify(`تم تسجيل الموظف ${createdEmp.fullName} بنجاح`);
+  }
+
+  async function handleUpdateEmployee(empId: string, formData: Record<string, unknown>) {
+    setSubmitting(true);
+    const res = await fetch("/api/hr/employees", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: empId, formData }),
+    });
+    const out = await res.json();
+    setSubmitting(false);
+    if (!res.ok) return notify(out.error || "تعذر تحديث بيانات الموظف", "danger");
+    const updatedEmp = out.employee;
+    if (updatedEmp) {
+      setOpenTabs((prev) =>
+        prev.map((t) =>
+          t.id === `Employee::profile::${updatedEmp.id}`
+            ? { ...t, label: `${updatedEmp.employeeCode} — ${updatedEmp.fullName}` }
+            : t
+        )
+      );
+    }
+    await loadData(true);
+    setActivityRefreshKey((k) => k + 1);
+    if (out.changedFieldsCount > 0) {
+      notify(
+        `تم حفظ التعديلات (${out.changedFieldsCount} ${out.changedFieldsCount === 1 ? "حقل" : "حقول"}) وتسجيلها في سجل التدقيق`
+      );
+    } else {
+      notify("لا توجد تغييرات لحفظها", "navy");
+    }
   }
 
   async function handleCreatePermission(formData: Record<string, unknown>) {
@@ -479,8 +705,57 @@ function HrWorkspacesInner() {
   function renderNativeTab(tab: ErpOpenTab) {
     if (!data) return null;
 
-    // 1. الموظف (Employee Master w/ exact NMU custom fields + emp_statement)
+    // 1a. إنشاء موظف جديد (تاب مستقلة عن قائمة الموظفين)
+    if (tab.linkTo === "EmployeeNew") {
+      return (
+        <DynamicDocTypeForm
+          docType="Employee"
+          titleAr="الموظف"
+          submitting={submitting}
+          onSubmit={handleCreateEmployee}
+          onCancel={() => handleCloseTab(tab.id)}
+        />
+      );
+    }
+
+    // 1b. ملف الموظف (عرض + تعديل + سجل التدقيق والمرفقات)
+    if (tab.linkTo === "EmployeeProfile") {
+      const empId = tab.id.replace("Employee::profile::", "");
+      const targetEmp = (data.employees || []).find((e: any) => e.id === empId);
+      if (!targetEmp) {
+        return (
+          <div className="nmu-card p-8 text-center text-[13px] text-[#6B7787] space-y-3">
+            <p>تعذر العثور على بيانات هذا الموظف.</p>
+            <button type="button" onClick={() => handleCloseTab(tab.id)} className="nmu-btn-secondary py-1.5 text-[12px]">
+              إغلاق التبويب
+            </button>
+          </div>
+        );
+      }
+      return (
+        <EmployeeProfileTabView
+          emp={targetEmp}
+          submitting={submitting}
+          activityRefreshKey={activityRefreshKey}
+          onSave={handleUpdateEmployee}
+          onClose={() => handleCloseTab(tab.id)}
+          onNotify={notify}
+          onReload={() => loadData(true)}
+        />
+      );
+    }
+
+    // 1c. الموظف (Employee Master list)
     if (tab.linkTo === "Employee" || tab.linkTo === "Employee Data Report" || tab.linkTo === "Employee Information") {
+      const openEmployeeProfile = (emp: any) => {
+        handleOpenTab({
+          id: `Employee::profile::${emp.id}`,
+          label: `${emp.employeeCode} — ${emp.fullName}`,
+          linkTo: "EmployeeProfile",
+          type: "DocType",
+        });
+      };
+
       return (
         <div className="nmu-card p-5 space-y-4">
           <SectionHeader
@@ -497,62 +772,12 @@ function HrWorkspacesInner() {
                   <option value="">كل الإدارات</option>
                   {data.departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
-                <button type="button" onClick={() => setShowCreate(showCreate === "emp" ? null : "emp")} className="nmu-btn-primary py-1.5 text-[12px]">
-                  <Plus className="w-4 h-4" /><span>{showCreate === "emp" ? "إغلاق النموذج" : "تسجيل موظف جديد"}</span>
+                <button type="button" onClick={() => handleOpenTab(NEW_EMPLOYEE_TAB)} className="nmu-btn-primary py-1.5 text-[12px]">
+                  <Plus className="w-4 h-4" /><span>تسجيل موظف جديد</span>
                 </button>
               </div>
             }
           />
-
-          {showCreate === "emp" && (
-            <DynamicDocTypeForm
-              docType="Employee"
-              titleAr="الموظف"
-              submitting={submitting}
-              onSubmit={handleCreateEmployee}
-              onCancel={() => setShowCreate(null)}
-            />
-          )}
-
-          {inspectEmp && (
-            <div className="space-y-4">
-              <DynamicDocTypeForm
-                docType="Employee"
-                titleAr={`ملف الموظف — ${inspectEmp.fullName} (${inspectEmp.employeeCode})`}
-                initialValues={(() => {
-                  try {
-                    return inspectEmp.extraFieldsJson
-                      ? JSON.parse(inspectEmp.extraFieldsJson)
-                      : {
-                          first_name: inspectEmp.fullName,
-                          custom_national_id: inspectEmp.nationalId,
-                          gender: inspectEmp.gender,
-                          date_of_joining: inspectEmp.joiningDate,
-                          designation: inspectEmp.designation,
-                          department: inspectEmp.departmentId || "",
-                          default_shift: inspectEmp.shiftId || "",
-                          company_email: inspectEmp.email || "",
-                          cell_number: inspectEmp.phone || "",
-                        };
-                  } catch {
-                    return {};
-                  }
-                })()}
-                readOnly
-                onSubmit={() => {}}
-                onCancel={() => setInspectEmp(null)}
-              />
-              <DocumentActivityPanel
-                docType="Employee"
-                docId={inspectEmp.id}
-                docCode={inspectEmp.employeeCode}
-                docTitle={inspectEmp.fullName}
-                href="/hr?ws=hr"
-                onNotify={notify}
-                onStatusChanged={loadData}
-              />
-            </div>
-          )}
 
           {statementEmp && (
             <div className="p-4 rounded-[8px] bg-[#F8FAFC] border border-[#0F2239]/25 space-y-2 text-[12.5px]">
@@ -577,7 +802,7 @@ function HrWorkspacesInner() {
                   <th className="text-right py-3 px-3 font-bold">التعاقد والنسبة</th>
                   <th className="text-right py-3 px-3 font-bold">الوردية</th>
                   <th className="text-right py-3 px-3 font-bold">الأساسي</th>
-                  <th className="text-right py-3 px-3 font-bold">بيان حالة</th>
+                  <th className="text-right py-3 px-3 font-bold">إجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8ECF2]">
@@ -587,16 +812,30 @@ function HrWorkspacesInner() {
                   filteredEmployees.map((emp: any) => (
                     <tr key={emp.id} className="hover:bg-[#F8F9FC]">
                       <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">
-                        <button type="button" onClick={() => setInspectEmp(emp)} className="hover:underline">
+                        <button type="button" onClick={() => openEmployeeProfile(emp)} className="hover:underline">
                           {emp.employeeCode}
                         </button>
                       </td>
-                      <td className="py-2.5 px-3"><p className="font-bold text-[#0F2239]">{emp.fullName}</p><p className="text-[11px] text-[#6B7787]">{emp.designation} • قومي: {emp.nationalId}</p></td>
+                      <td className="py-2.5 px-3">
+                        <button type="button" onClick={() => openEmployeeProfile(emp)} className="text-right hover:underline">
+                          <p className="font-bold text-[#0F2239]">{emp.fullName}</p>
+                        </button>
+                        <p className="text-[11px] text-[#6B7787]">{emp.designation} • قومي: {emp.nationalId}</p>
+                      </td>
                       <td className="py-2.5 px-3">{emp.department?.name || "—"}</td>
                       <td className="py-2.5 px-3"><StatusBadge tone={emp.employmentType === "SECONDED" ? "warning" : "success"}>{EMPLOYMENT_TYPE_LABELS[emp.employmentType] || emp.employmentType} ({emp.salaryPercent}%)</StatusBadge></td>
                       <td className="py-2.5 px-3 text-[12px]">{emp.shift?.name || "—"}</td>
                       <td className="py-2.5 px-3 font-bold">{formatEGP(emp.baseSalary)}</td>
-                      <td className="py-2.5 px-3"><button type="button" onClick={() => setStatementEmp(emp)} className="nmu-btn-secondary py-1 px-2 text-[11px]"><Printer className="w-3.5 h-3.5 text-[#931A23]" /><span>طباعة</span></button></td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-1.5">
+                          <button type="button" onClick={() => openEmployeeProfile(emp)} className="nmu-btn-secondary py-1 px-2 text-[11px]" title="عرض وتعديل بيانات الموظف وسجل التعديلات">
+                            <Edit3 className="w-3.5 h-3.5 text-[#0F2239]" /><span>تعديل</span>
+                          </button>
+                          <button type="button" onClick={() => setStatementEmp(emp)} className="nmu-btn-secondary py-1 px-2 text-[11px]">
+                            <Printer className="w-3.5 h-3.5 text-[#931A23]" /><span>بيان</span>
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -1017,10 +1256,7 @@ function HrWorkspacesInner() {
               {ws !== "shift-attendance" && (
                 <button
                   type="button"
-                  onClick={() => {
-                    handleOpenTab({ id: "Employee::الموظف", label: "الموظف", linkTo: "Employee", type: "DocType" });
-                    setShowCreate("emp");
-                  }}
+                  onClick={() => handleOpenTab(NEW_EMPLOYEE_TAB)}
                   className="nmu-btn-primary"
                 >
                   <Plus className="w-4 h-4" /><span>تسجيل موظف جديد</span>
@@ -1045,6 +1281,7 @@ function HrWorkspacesInner() {
           onCloseTab={handleCloseTab}
           renderNativeTab={renderNativeTab}
           onNotify={notify}
+          onOpenEmployee={openEmployeeById}
         />
       )}
 

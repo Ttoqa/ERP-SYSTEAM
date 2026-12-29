@@ -613,6 +613,14 @@ export async function POST(req: Request) {
           extraFieldsJson: JSON.stringify(dataObj),
         },
       });
+      await logAudit({
+        docType: "Supplier",
+        docId: supplier.id,
+        docCode: supplier.code,
+        action: "CREATED",
+        session,
+        details: `إضافة مورد جديد: «${supplier.name}» (${supplier.supplierGroup})`,
+      });
       return NextResponse.json({ record: supplier }, { status: 201 });
     }
 
@@ -627,6 +635,14 @@ export async function POST(req: Request) {
           leaveApprover: dataObj.leave_approvers ? "معتمد الإجازات" : null,
         },
       });
+      await logAudit({
+        docType: "Department",
+        docId: dept.id,
+        docCode: dept.code,
+        action: "CREATED",
+        session,
+        details: `إضافة إدارة / قسم جديد: «${dept.name}»`,
+      });
       return NextResponse.json({ record: dept }, { status: 201 });
     }
 
@@ -638,6 +654,14 @@ export async function POST(req: Request) {
           name,
           baseSalary: Number(dataObj.default_base_pay || 8000),
         },
+      });
+      await logAudit({
+        docType: "Employee Grade",
+        docId: grade.id,
+        docCode: grade.name,
+        action: "CREATED",
+        session,
+        details: `إضافة درجة وظيفية جديدة: «${grade.name}» (الأساسي: ${grade.baseSalary.toLocaleString("ar-EG")} ج.م)`,
       });
       return NextResponse.json({ record: grade }, { status: 201 });
     }
@@ -676,6 +700,14 @@ export async function POST(req: Request) {
           extraFieldsJson: JSON.stringify(dataObj),
           ...(validItems.length ? { items: { create: validItems } } : {}),
         },
+      });
+      await logAudit({
+        docType: "Material Request",
+        docId: mr.id,
+        docCode: mr.code,
+        action: "CREATED",
+        session,
+        details: `إنشاء طلب أصناف (${mr.requestType}) رقم ${mr.code} — ${validItems.length} بند`,
       });
       return NextResponse.json({ record: mr }, { status: 201 });
     }
@@ -862,7 +894,18 @@ export async function DELETE(req: Request) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "معرّف السجل مطلوب" }, { status: 400 });
 
+    const existing = await prisma.workspaceRecord.findUnique({ where: { id } });
     await prisma.workspaceRecord.delete({ where: { id } });
+    if (existing) {
+      await logAudit({
+        docType: existing.docType,
+        docId: existing.id,
+        docCode: existing.code,
+        action: "DELETED",
+        session,
+        details: `حذف السجل ${existing.code} (${existing.title}) من «${existing.docType}»`,
+      });
+    }
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "تعذر حذف السجل" }, { status: 400 });

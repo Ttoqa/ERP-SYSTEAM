@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
+import { logAudit } from "@/lib/audit";
 
 /**
  * Supports all 6 NMU custom Attendance Reports (`attendance_reports` app):
@@ -120,6 +121,14 @@ export async function POST(req: Request) {
         },
         include: { employee: { include: { department: true } } },
       });
+      await logAudit({
+        docType: "Manual Attendance Entry",
+        docId: entry.id,
+        docCode: entry.code,
+        action: "CREATED",
+        session,
+        details: `إدخال حضور يدوي للموظف «${entry.employee.fullName}» لشهر ${entry.month} (${entry.actualAttendedDays}/${entry.requiredWorkingDays} يوم)`,
+      });
       return NextResponse.json({ entry }, { status: 201 });
     }
 
@@ -183,6 +192,15 @@ export async function POST(req: Request) {
         });
       }
 
+      await logAudit({
+        docType: "Employee Checkin",
+        docId: checkin.id,
+        docCode: emp.employeeCode,
+        action: "CREATED",
+        session,
+        details: `تسجيل بصمة (${checkin.logType}) للموظف «${emp.fullName}» في ${timestamp} (${checkin.deviceId})`,
+      });
+
       return NextResponse.json({ checkin }, { status: 201 });
     }
 
@@ -214,6 +232,15 @@ export async function POST(req: Request) {
         remarks: body.remarks || null,
       },
       include: { employee: { include: { department: true } }, shift: true },
+    });
+
+    await logAudit({
+      docType: "Attendance",
+      docId: attendance.id,
+      docCode: emp.employeeCode,
+      action: "UPDATED",
+      session,
+      details: `تسجيل/تحديث حضور الموظف «${emp.fullName}» بتاريخ ${attendance.date} (${attendance.status})`,
     });
 
     return NextResponse.json({ attendance }, { status: 201 });

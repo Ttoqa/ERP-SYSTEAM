@@ -19,6 +19,7 @@ import {
   LayoutGrid,
   Timer,
   FileSpreadsheet,
+  History,
   Play,
   SlidersHorizontal,
   X,
@@ -43,6 +44,7 @@ import {
   PrintHeader,
 } from "@/components/UiPrimitives";
 import { ATTENDANCE_STATUS_LABELS, formatEGP } from "@/lib/format";
+import { AuditLogsViewer } from "@/components/AuditLogsViewer";
 
 type SubView =
   | "home"
@@ -64,7 +66,8 @@ type SubView =
   | "report-shift-attendance"
   | "report-hours-utilization"
   | "report-project-profitability"
-  | "report-holiday-work";
+  | "report-holiday-work"
+  | "logs";
 
 const SUBVIEW_LABELS: Record<SubView, string> = {
   home: "الرئيسية — الحضور والانصراف",
@@ -87,6 +90,7 @@ const SUBVIEW_LABELS: Record<SubView, string> = {
   "report-hours-utilization": "استخدام ساعات الموظف",
   "report-project-profitability": "ربحية المشروع",
   "report-holiday-work": "الموظفون يعملون في يوم العطلة",
+  logs: "سجل التعديلات (Logs)",
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -489,7 +493,29 @@ export function ShiftAttendanceWorkspace({
             </div>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() => setView("logs")}
+          className={`mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-bold border transition-colors ${
+            view === "logs"
+              ? "bg-[#0F2239] text-white border-[#0F2239] shadow-sm"
+              : "bg-white text-[#0F2239] border-[#DCE2EB] hover:border-[#931A23]/50 hover:text-[#931A23]"
+          }`}
+        >
+          <History className="w-3.5 h-3.5" />
+          <span>سجل التعديلات (Logs)</span>
+        </button>
       </div>
+
+      {view === "logs" && (
+        <AuditLogsViewer
+          defaultModule="hr"
+          title="سجل التعديلات والنشاط — الحضور والانصراف والموارد البشرية"
+          subtitle="متابعة جميع التعديلات وسجلات الحضور والورديات أو التبديل لعرض كل أقسام المنظومة"
+          compact
+        />
+      )}
 
       {/* ===================================================================== */}
       {/* VIEW 0: EXACT WORKSPACE HOME (Chart + 5 Shortcuts + 4 Card Groups/17) */}

@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FolderOpen,
+  History,
   LayoutGrid,
   ListChecks,
   Plus,
@@ -29,6 +30,8 @@ import { StatusBadge } from "@/components/UiPrimitives";
 import { formatEGP } from "@/lib/format";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
+import { AuditLogsViewer } from "@/components/AuditLogsViewer";
+import { workspaceToAuditModule } from "@/lib/auditMeta";
 
 export interface ErpOpenTab {
   id: string;
@@ -65,6 +68,8 @@ interface ErpWorkspaceViewProps {
   /** Optional rich native screen renderer for an open Tab; return null to fall back to the universal live Prisma/SQLite tab */
   renderNativeTab?: (tab: ErpOpenTab, closeThisTab: () => void) => React.ReactNode | null;
   onNotify?: (msg: string, tone?: "navy" | "success" | "danger") => void;
+  /** Optional handler to open an Employee directly in their own tab when clicked inside Logs */
+  onOpenEmployee?: (empId: string) => void;
 }
 
 /**
@@ -85,6 +90,7 @@ export function ErpWorkspaceView({
   chartSlot,
   renderNativeTab,
   onNotify,
+  onOpenEmployee,
 }: ErpWorkspaceViewProps) {
   const entry = WORKSPACE_CATALOG[workspaceId];
   const activeTab = openTabs.find((t) => t.id === activeTabId) || null;
@@ -101,13 +107,14 @@ export function ErpWorkspaceView({
   const [inspectRecord, setInspectRecord] = useState<RecordRow | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Determine if the active tab has a rich native view
+  // Determine if the active tab has a rich native view or built-in Audit Logs view
+  const isAuditLogsTab = activeTab?.linkTo === "__AUDIT_LOGS__";
   const nativeContent =
-    activeTab && renderNativeTab
+    activeTab && !isAuditLogsTab && renderNativeTab
       ? renderNativeTab(activeTab, () => onCloseTab(activeTab.id))
       : null;
 
-  const needsUniversalFetch = Boolean(activeTab && nativeContent === null);
+  const needsUniversalFetch = Boolean(activeTab && !isAuditLogsTab && nativeContent === null);
 
   const fetchUniversalRecords = useCallback(
     async (docType: string) => {
@@ -443,11 +450,41 @@ export function ErpWorkspaceView({
             </div>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() =>
+            onOpenTab({
+              id: `__AUDIT_LOGS__::${workspaceId}`,
+              label: `سجل التعديلات (${entry.labelAr})`,
+              linkTo: "__AUDIT_LOGS__",
+              type: "Report",
+            })
+          }
+          className={`mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-bold border transition-colors ${
+            activeTabId === `__AUDIT_LOGS__::${workspaceId}`
+              ? "bg-[#0F2239] text-white border-[#0F2239] shadow-sm"
+              : "bg-white text-[#0F2239] border-[#DCE2EB] hover:border-[#931A23]/50 hover:text-[#931A23]"
+          }`}
+          title="عرض سجل التعديلات والنشاط لهذا القسم ولكافة أقسام المنظومة"
+        >
+          <History className="w-3.5 h-3.5" />
+          <span>سجل التعديلات (Logs)</span>
+        </button>
       </div>
 
       {/* TAB 0: EXACT INTLAQ ERP WORKSPACE LANDING ORDER */}
       {!activeTab ? (
         <div className="space-y-5">{entry.blockOrder.map((b) => renderBlock(b))}</div>
+      ) : isAuditLogsTab ? (
+        /* BUILT-IN MODULE + ALL-MODULES AUDIT LOGS TAB */
+        <AuditLogsViewer
+          defaultModule={workspaceToAuditModule(workspaceId)}
+          title={`سجل التعديلات والنشاط — ${entry.labelAr}`}
+          subtitle="يمكنك استعراض سجلات هذا القسم أو التبديل لعرض كافة الأقسام الأخرى من الأعلى"
+          compact
+          onOpenEmployee={onOpenEmployee}
+        />
       ) : nativeContent !== null ? (
         /* RICH NATIVE MODULE TAB */
         <div>{nativeContent}</div>
