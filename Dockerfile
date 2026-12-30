@@ -10,8 +10,9 @@ RUN npm ci
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
-RUN cp prisma/schema.postgresql.prisma prisma/schema.prisma \
+ENV DATABASE_URL="mysql://build:build@localhost:3306/build"
+RUN node prisma/prepare-pg-client.mjs \
+  && npx prisma generate --schema=prisma/schema.pg-migrator.prisma \
   && npx prisma generate \
   && npm run build
 
@@ -31,4 +32,4 @@ RUN mkdir -p /app/.uploads && chown -R node:node /app/.uploads
 USER node
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && npx tsx prisma/seed-if-empty.ts && npx next start -H 0.0.0.0 -p ${PORT:-3000}"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate --accept-data-loss && npx tsx prisma/migrate-pg-to-mysql.ts && npx tsx prisma/seed-if-empty.ts && npx next start -H 0.0.0.0 -p ${PORT:-3000}"]
