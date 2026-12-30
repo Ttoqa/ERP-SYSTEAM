@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   Database,
   CheckCircle2,
-  Download,
 } from "lucide-react";
 import { NmuShell } from "@/components/NmuShell";
 import { PageBanner } from "@/components/PageBanner";
@@ -76,7 +75,6 @@ export default function AdminWorkspacePage() {
   const [scopeWarehouses, setScopeWarehouses] = useState<string[]>([]);
   const [settingsForm, setSettingsForm] = useState<any>(null);
   const [saving, setSaving] = useState(false);
-  const [exportingSql, setExportingSql] = useState(false);
   const [logRefreshKey, setLogRefreshKey] = useState(0);
   const [inspectedUser, setInspectedUser] = useState<any>(null);
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
@@ -191,38 +189,6 @@ export default function AdminWorkspacePage() {
     notify("تم حفظ إعدادات النظام بنجاح");
     setLogRefreshKey((k) => k + 1);
     loadSystem();
-  }
-
-  async function handleExportMysql(mode: "full" | "schema") {
-    setExportingSql(true);
-    try {
-      const res = await fetch(`/api/system/export-mysql?mode=${mode}`);
-      if (!res.ok) {
-        const out = await res.json().catch(() => ({}));
-        return notify(out.error || "تعذر تصدير ملف MySQL", "danger");
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const today = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download =
-        mode === "schema"
-          ? `nmu_erp_mysql_schema_${today}.sql`
-          : `nmu_erp_mysql_backup_${today}.sql`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      notify(
-        mode === "schema"
-          ? "تم تحميل ملف هيكل جداول MySQL (.sql) بنجاح"
-          : "تم تحميل النسخة الكاملة لقاعدة بيانات MySQL (.sql) — جاهزة للاستيراد على سيرفر الجامعة أو MySQL Workbench"
-      );
-      setLogRefreshKey((k) => k + 1);
-    } finally {
-      setExportingSql(false);
-    }
   }
 
   function renderNativeTab(tab: ErpOpenTab) {
@@ -408,37 +374,6 @@ export default function AdminWorkspacePage() {
             <KpiCard label="مراكز التكلفة" value={sysData?.schemaStats?.costCenters ?? 0} accentColor="#008B9B" icon={Database} />
             <KpiCard label="الورديات" value={sysData?.schemaStats?.shifts ?? 0} accentColor="#B45309" icon={Database} />
           </div>
-          <div className="nmu-card p-5 space-y-3 bg-[#FAFBFD] border-[#0F2239]/20">
-            <SectionHeader
-              title="النسخ الاحتياطي ونقل قاعدة بيانات MySQL لسيرفر الجامعة (.sql)"
-              subtitle="حمّلي ملف SQL قياسي يحتوي على كل الجداول الـ 56 والبيانات الحية لاستيراده في MySQL Workbench أو phpMyAdmin أو على سيرفركم المستقل بعيداً عن Railway"
-              icon={Database}
-            />
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                disabled={exportingSql}
-                onClick={() => handleExportMysql("full")}
-                className="nmu-btn-primary py-2 text-[12.5px]"
-              >
-                <Download className="w-4 h-4" />
-                <span>{exportingSql ? "جاري التصدير..." : "تحميل نسخة MySQL كاملة (.sql — الجداول + كل البيانات)"}</span>
-              </button>
-              <button
-                type="button"
-                disabled={exportingSql}
-                onClick={() => handleExportMysql("schema")}
-                className="nmu-btn-secondary py-2 text-[12px]"
-              >
-                <Database className="w-4 h-4 text-[#0F2239]" />
-                <span>تحميل هيكل الجداول فقط (Schema .sql)</span>
-              </button>
-            </div>
-            <p className="text-[11.5px] text-[#556171]">
-              للنقل على سيرفر الجامعة: شغّلي <code className="px-1.5 py-0.5 rounded bg-white border border-[#DCE2EB] font-mono text-[11px]" dir="ltr">docker compose up -d --build</code> ثم استوردي الملف في phpMyAdmin (منفذ <span className="font-mono">8080</span>) أو MySQL Workbench.
-            </p>
-          </div>
-
           <div className="nmu-card p-5">
             <SectionHeader title="هيكل مساحات العمل الـ 26 المطابق لـ Intlaq ERP" icon={Layers} />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-[12px]">
@@ -475,34 +410,6 @@ export default function AdminWorkspacePage() {
               <div className="flex justify-end"><button type="submit" disabled={saving} className="nmu-btn-primary"><Save className="w-4 h-4" /><span>{saving ? "جاري الحفظ..." : "حفظ الإعدادات"}</span></button></div>
             </form>
           </div>
-          <div className="nmu-card p-5 space-y-3 bg-[#FAFBFD] border-[#0F2239]/20">
-            <SectionHeader
-              title="تصدير قاعدة بيانات MySQL المستقلة (.sql)"
-              subtitle="تحميل نسخة MySQL كاملة (56 جدول + كل البيانات الحية) لمراجعتها في MySQL Workbench / phpMyAdmin أو نقلها لسيرفر الجامعة المستقل"
-              icon={Database}
-            />
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                disabled={exportingSql}
-                onClick={() => handleExportMysql("full")}
-                className="nmu-btn-primary py-2 text-[12.5px]"
-              >
-                <Download className="w-4 h-4" />
-                <span>{exportingSql ? "جاري التصدير..." : "تحميل نسخة MySQL كاملة (.sql — الجداول + كل البيانات)"}</span>
-              </button>
-              <button
-                type="button"
-                disabled={exportingSql}
-                onClick={() => handleExportMysql("schema")}
-                className="nmu-btn-secondary py-2 text-[12px]"
-              >
-                <Database className="w-4 h-4 text-[#0F2239]" />
-                <span>تحميل هيكل الجداول فقط (Schema .sql)</span>
-              </button>
-            </div>
-          </div>
-
           <ScopedTabLogs
             docTypes="CompanySettings"
             docId="nmu-default"
@@ -538,27 +445,14 @@ export default function AdminWorkspacePage() {
               >
                 <Plus className="w-4 h-4" /><span>إضافة مستخدم جديد</span>
               </button>
-            ) : slug === "tools" || slug === "build" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={exportingSql}
-                  onClick={() => handleExportMysql("full")}
-                  className="nmu-btn-secondary"
-                >
-                  <Download className="w-4 h-4 text-[#931A23]" />
-                  <span>{exportingSql ? "جاري التصدير..." : "تحميل نسخة MySQL (.sql)"}</span>
-                </button>
-                {slug === "tools" && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenTab({ id: "System Settings::إعدادات النظام", label: "إعدادات النظام", linkTo: "System Settings", type: "DocType" })}
-                    className="nmu-btn-primary"
-                  >
-                    <Wrench className="w-4 h-4" /><span>إعدادات النظام والجامعة</span>
-                  </button>
-                )}
-              </div>
+            ) : slug === "tools" ? (
+              <button
+                type="button"
+                onClick={() => handleOpenTab({ id: "System Settings::إعدادات النظام", label: "إعدادات النظام", linkTo: "System Settings", type: "DocType" })}
+                className="nmu-btn-primary"
+              >
+                <Wrench className="w-4 h-4" /><span>إعدادات النظام والجامعة</span>
+              </button>
             ) : undefined
           }
         />
