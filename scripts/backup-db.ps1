@@ -1,22 +1,36 @@
-# Automated Daily Backup Script for NMU ERP (Windows Server / Task Scheduler)
-# Supports both Docker PostgreSQL and local SQLite + Document Attachments (.uploads)
+﻿# Automated Daily Backup Script for NMU ERP (Windows Server / Local MySQL / Docker MySQL)
+# Supports Docker MySQL (nmu-erp-mysql) OR local MySQL / XAMPP + Document Attachments (.uploads)
 param(
     [string]$BackupDir = ".\backups",
     [int]$RetentionDays = 30,
-    [switch]$UseDockerPostgres
+    [switch]$UseDockerMysql,
+    [string]$MysqlHost = "localhost",
+    [int]$MysqlPort = 3306,
+    [string]$MysqlUser = "nmu_erp",
+    [string]$MysqlPassword = "",
+    [string]$MysqlDatabase = "nmu_erp"
 )
 
 $timestamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
 if (-not (Test-Path $BackupDir)) { New-Item -ItemType Directory -Path $BackupDir | Out-Null }
 
-if ($UseDockerPostgres) {
-    $sqlFile = Join-Path $BackupDir "nmu_erp_pg_$timestamp.sql"
-    Write-Host "Backing up PostgreSQL from container nmu-erp-postgres -> $sqlFile"
-    docker exec nmu-erp-postgres pg_dump -U nmu_erp nmu_erp > $sqlFile
-} elseif (Test-Path ".\prisma\dev.db") {
-    $dbFile = Join-Path $BackupDir "nmu_erp_sqlite_$timestamp.db"
-    Write-Host "Backing up SQLite database -> $dbFile"
-    Copy-Item ".\prisma\dev.db" $dbFile -Force
+$sqlFile = Join-Path $BackupDir "nmu_erp_mysql_$timestamp.sql"
+
+if ($UseDockerMysql) {
+    Write-Host "Backing up MySQL from Docker container nmu-erp-mysql -> $sqlFile"
+    $passArg = if ($MysqlPassword) { "-p$MysqlPassword" } else { "" }
+    docker exec nmu-erp-mysql mysqldump --single-transaction --routines --triggers -u $MysqlUser $passArg $MysqlDatabase > $sqlFile
+} else {
+    $mysqldump = Get-Command mysqldump -ErrorAction SilentlyContinue
+    $dumpBin = if ($mysqldump) { $mysqldump.Source } elseif (Test-Path "C:\xampp\mysql\bin\mysqldump.exe") { "C:\xampp\mysql\bin\mysqldump.exe" } else { $null }
+    if ($dumpBin) {
+        Write-Host "Backing up local MySQL ($MysqlHost`:$MysqlPort/$MysqlDatabase) -> $sqlFile"
+        $argsList = @("-h", $MysqlHost, "-P", $MysqlPort, "-u", $MysqlUser, "--single-transaction", "--default-character-set=utf8mb4", $MysqlDatabase)
+        if ($MysqlPassword) { $argsList = @("-p$MysqlPassword") + $argsList }
+        & $dumpBin @argsList | Out-File -FilePath $sqlFile -Encoding utf8
+    } else {
+        Write-Warning "mysqldump not found in PATH or C:\xampp\mysql\bin — use the built-in Web Export (/api/system/export-mysql) or pass -UseDockerMysql."
+    }
 }
 
 if (Test-Path ".\.uploads") {

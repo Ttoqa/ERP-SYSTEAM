@@ -1,20 +1,40 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: nmu-erp-postgres
+  mysql:
+    image: mysql:8.4
+    container_name: nmu-erp-mysql
     restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-nmu_erp}
-      POSTGRES_USER: ${POSTGRES_USER:-nmu_erp}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ChangeMe_NMU_2026!}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nmu_erp}
+      MYSQL_USER: ${MYSQL_USER:-nmu_erp}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ChangeMe_NMU_2026!}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ChangeMe_Root_NMU_2026!}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mysqldata:/var/lib/mysql
       - ./backups:/backups
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nmu_erp} -d ${POSTGRES_DB:-nmu_erp}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-ChangeMe_Root_NMU_2026!}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: nmu-erp-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 128M
+    ports:
+      - "${PHPMYADMIN_PORT:-8080}:80"
 
   nmu-erp:
     build:
@@ -23,13 +43,13 @@ services:
     container_name: nmu-erp-app
     restart: unless-stopped
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-nmu_erp}:${POSTGRES_PASSWORD:-ChangeMe_NMU_2026!}@postgres:5432/${POSTGRES_DB:-nmu_erp}?schema=public
+      DATABASE_URL: mysql://${MYSQL_USER:-nmu_erp}:${MYSQL_PASSWORD:-ChangeMe_NMU_2026!}@mysql:3306/${MYSQL_DATABASE:-nmu_erp}
       SESSION_SECRET: ${SESSION_SECRET:-REPLACE_WITH_64_CHAR_RANDOM_SECRET}
-      FORCE_HTTPS: ${FORCE_HTTPS:-true}
+      FORCE_HTTPS: ${FORCE_HTTPS:-false}
     volumes:
       - nmu_uploads:/app/.uploads
     ports:
@@ -49,5 +69,5 @@ services:
       - ./deploy/certs:/etc/nginx/certs:ro
 
 volumes:
-  pgdata:
+  mysqldata:
   nmu_uploads:

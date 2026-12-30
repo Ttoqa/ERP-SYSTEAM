@@ -1,34 +1,70 @@
-# دليل النشر والتشغيل الإنتاجي — منظومة NMU ERP (جامعة المنصورة الجديدة)
+# دليل النشر والنقل المستقل لقاعدة بيانات MySQL — منظومة NMU ERP (جامعة المنصورة الجديدة)
 
-## 1. المتطلبات الأساسية على خادم الجامعة
-- Docker Desktop / Docker Engine + Docker Compose v2
-- أو خادم Windows / Linux مع Node.js 20 LTS + PostgreSQL 16 + Nginx/IIS
-- شهادة SSL رسمية لنطاق الجامعة (`erp.nmu.edu.eg`) في مجلد `deploy/certs/`
+هذا الدليل يوضح كيفية تشغيل المنظومة بقاعدة بيانات **MySQL خاصة بكم 100%** على خادم الجامعة (أو جهازك المحلي) بعيداً عن Railway، ونقل كل البيانات في دقائق بدون أي فقدان.
 
-## 2. التشغيل الإنتاجي الفوري بـ PostgreSQL + Docker + Nginx
-1. انسخ ملف البيئة وعدّل كلمات المرور ومفتاح الجلسات:
+---
+
+## 1. تصدير نسخة MySQL كاملة (.sql) من النظام بضغطة واحدة
+في أي وقت، افتحي داخل المنظومة:
+- **الأدوات (Tools)** ← **تحميل نسخة MySQL (.sql)** أو **إعدادات النظام** ← **تحميل نسخة MySQL كاملة (.sql — الجداول + كل البيانات)**
+- أو مباشرة عبر الرابط (بعد تسجيل الدخول كآدمن): `/api/system/export-mysql`
+
+سيتم تحميل ملف `nmu_erp_mysql_backup_YYYY-MM-DD.sql` يحتوي على:
+- إنشاء قاعدة البيانات `nmu_erp` بترميز `utf8mb4`
+- هيكل كل الجداول الـ 56 (`CREATE TABLE`)
+- كل البيانات الحية (الموظفون، الحسابات، سجل النشاط، الإجازات، الأذونات، المخازن، الشجرة المحاسبية...)
+
+---
+
+## 2. مراجعة البيانات محلياً على جهازك (MySQL Workbench أو XAMPP / phpMyAdmin)
+1. افتحي **phpMyAdmin** (في XAMPP) أو **MySQL Workbench**.
+2. اضغطي **Import (استيراد)** واختاري ملف `nmu_erp_mysql_backup_YYYY-MM-DD.sql` واضغطي **Go / Execute**.
+3. ستظهر قاعدة البيانات **`nmu_erp`** كاملة بكل الـ 56 جدول والبيانات جاهزة للمراجعة والتعديل والاستعلامات.
+4. لو أردتِ تشغيل التطبيق محلياً مع MySQL على جهازك:
+   - انسخي `.env.example` إلى `.env` وعدّلي:
+     ```env
+     DATABASE_URL="mysql://root:PASSWORD@localhost:3306/nmu_erp"
+     ```
+   - شغّلي:
+     ```bash
+     node prisma/prepare-pg-client.mjs
+     npx prisma generate
+     npm run dev
+     ```
+
+---
+
+## 3. النقل والتشغيل المستقل على سيرفر الجامعة (Docker + MySQL 8.4 + phpMyAdmin + Nginx)
+بدون أي اعتماد على Railway نهائياً:
+
+1. انسخي المشروع إلى سيرفر الجامعة ثم جهّزي ملف البيئة:
    ```bash
    cp .env.production.example .env
    ```
-2. شغّل المنظومة الكاملة (التطبيق + قاعدة PostgreSQL 16 + خادم Nginx العكسي):
+   *(عدّلي `MYSQL_PASSWORD` و `MYSQL_ROOT_PASSWORD` و `SESSION_SECRET` بكلمات مرور قوية)*
+
+2. شغّلي المنظومة الكاملة (التطبيق + **MySQL 8.4** + **phpMyAdmin** + **Nginx**) بأمر واحد:
    ```bash
    docker compose up -d --build
    ```
-3. تهيئة البيانات المؤسسية الأساسية (الـ 26 مخزن، 13 مركز تكلفة، الشجرة المحاسبية، 10 إدارات، 5 ورديات):
-   ```bash
-   docker exec -it nmu-erp-app npm run db:seed
-   ```
 
-## 3. النسخ الاحتياطي اليومي الآلي (Windows Task Scheduler)
-شغّل سكريبت النسخ الاحتياطي يومياً الساعة 2:00 صباحاً مع الاحتفاظ بآخر 30 يوماً:
+3. استوردي ملف النسخة الاحتياطية `nmu_erp_mysql_backup_YYYY-MM-DD.sql` لقاعدة بيانات السيرفر بأي من الطريقتين:
+   - **من المتصفح عبر phpMyAdmin:** افتحي `http://SERVER_IP:8080` → سجلي دخول بحساب `nmu_erp` (أو `root`) → تبويب **Import** → اختاري ملف `.sql`.
+   - **أو من سطر الأوامر:**
+     ```bash
+     docker exec -i nmu-erp-mysql mysql -u root -p nmu_erp < nmu_erp_mysql_backup_YYYY-MM-DD.sql
+     ```
+
+4. الموقع سيكون شغالاً على `http://SERVER_IP:3000` (أو عبر Nginx على المنفذ `80/443`)، ولوحة مراجعة قاعدة البيانات **phpMyAdmin** على `http://SERVER_IP:8080`، ويمكن الاتصال مباشرة من **MySQL Workbench** على المنفذ `3306`.
+
+---
+
+## 4. النسخ الاحتياطي اليومي الآلي على سيرفر الجامعة (Windows Task Scheduler)
+شغّلي سكريبت النسخ الاحتياطي يومياً الساعة 2:00 صباحاً (يحتفظ بآخر 30 يوماً + يضغط المرفقات `.uploads`):
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\backup-db.ps1 -UseDockerPostgres -RetentionDays 30
+powershell -ExecutionPolicy Bypass -File .\scripts\backup-db.ps1 -UseDockerMysql -MysqlPassword "YOUR_PASSWORD" -RetentionDays 30
 ```
-
-## 4. الصلاحيات الدقيقة والأمان (RBAC & Hardening)
-- إدارة الأدوار ونطاق الإدارات/الكليات والمخازن من: `/workspace/users` ← **المستخدم** ← **نطاق الصلاحيات**.
-- حماية ضد تخمين كلمات المرور (Rate Limiting: 10 محاولات فاشلة / 15 دقيقة) مع سجل تدقيق (`AuditLog`) شامل لكل عمليات الدخول والإنشاء والتعديل والاعتماد والترحيل المحاسبي.
-- رؤوس أمان HTTP مفعّلة افتراضياً (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) وملفات المرفقات محفوظة خارج المجلد العام وتُعرض عبر `/api/attachments/[id]`.
-
-## 5. الربط مع الدخول الموحد (Microsoft 365 / Active Directory SSO)
-أضف قيم `SSO_AZURE_TENANT_ID` و`SSO_AZURE_CLIENT_ID` و`SSO_AZURE_CLIENT_SECRET` في `.env` لربط البريد الجامعي (`@nmu.edu.eg`) بمصادقة Microsoft Entra ID.
+أو مع MySQL المحلي / XAMPP (بدون Docker):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\backup-db.ps1 -MysqlUser root -MysqlPassword "" -MysqlDatabase nmu_erp -RetentionDays 30
+```
