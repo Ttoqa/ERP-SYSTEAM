@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
 import { logAudit } from "@/lib/audit";
+import {
+  DEFAULT_GENERIC_APPROVER,
+  doesRequestBelongToManager,
+  getEffectiveApprover,
+  resolveEmployeeByRef,
+} from "@/lib/employeeHierarchy";
 
 export async function POST(req: Request) {
   try {
@@ -45,6 +51,22 @@ export async function POST(req: Request) {
     const d2 = new Date(toDate);
     const totalDays = Math.max(1, Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)) + 1);
 
+    const allEmployees = await prisma.employee.findMany({
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        email: true,
+        leaveApprover: true,
+        extraFieldsJson: true,
+      },
+    });
+    const explicitApprover = String(raw.leave_approver || "").trim();
+    const resolvedApprover =
+      explicitApprover && explicitApprover !== DEFAULT_GENERIC_APPROVER
+        ? explicitApprover
+        : getEffectiveApprover(emp, allEmployees, "leave").label;
+
     const application = await prisma.leaveApplication.create({
       data: {
         code: generateDocCode("LVA"),
@@ -55,7 +77,7 @@ export async function POST(req: Request) {
         totalDays,
         status: "OPEN",
         reason: reason || null,
-        approverName: String(raw.leave_approver || "مدير الموارد البشرية"),
+        approverName: resolvedApprover,
       },
       include: { employee: { include: { department: true } }, leaveType: true },
     });
@@ -66,7 +88,7 @@ export async function POST(req: Request) {
       docCode: application.code,
       action: "CREATED",
       session,
-      details: `تقديم طلب ${leaveType.name} للموظف «${emp.fullName}» من ${fromDate} إلى ${toDate} (${totalDays} يوم)`,
+      details: `تقديم طلب ${leaveType.name} للموظف «${emp.fullName}» من ${fromDate} إلى ${toDate} (${totalDays} يوم) — المعتمد: ${resolvedApprover}`,
     });
 
     return NextResponse.json({ application }, { status: 201 });
@@ -81,13 +103,51 @@ export async function PATCH(req: Request) {
     if (session?.role === "READ_ONLY") {
       return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية الاعتماد" }, { status: 403 });
     }
-    const { id, status } = await req.json();
+    const { id, status, actingManagerId } = await req.json();
     const app = await prisma.leaveApplication.findUnique({ where: { id } });
     if (!app) return NextResponse.json({ error: "الطلب غير موجود" }, { status: 404 });
 
+    const allEmployees = await prisma.employee.findMany({
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        email: true,
+        leaveApprover: true,
+        extraFieldsJson: true,
+      },
+    });
+    const actingManager = actingManagerId
+      ? allEmployees.find((e) => e.id === String(actingManagerId)) || null
+      : null;
+
+    // Enforce hierarchy when a standard EMPLOYEE account is logged in
+    if (session?.role === "EMPLOYEE") {
+      const sessionEmp =
+        resolveEmployeeByRef(session.email, allEmployees) ||
+        resolveEmployeeByRef(session.fullName, allEmployees);
+      const isAuthorized =
+        sessionEmp &&
+        doesRequestBelongToManager({
+          employeeId: app.employeeId,
+          approverText: app.approverName,
+          manager: sessionEmp,
+          employees: allEmployees,
+        });
+      if (!isAuthorized) {
+        return NextResponse.json(
+          { error: `صلاحية اعتماد هذه الإجازة محصورة في المدير المعتمد (${app.approverName || DEFAULT_GENERIC_APPROVER}) أو إدارة الموارد البشرية` },
+          { status: 403 }
+        );
+      }
+    }
+
     const updated = await prisma.leaveApplication.update({
       where: { id },
-      data: { status },
+      data: {
+        status,
+        ...(actingManager ? { approverName: `${actingManager.employeeCode} — ${actingManager.fullName}` } : {}),
+      },
       include: { employee: { include: { department: true } }, leaveType: true },
     });
 
@@ -126,6 +186,7 @@ export async function PATCH(req: Request) {
       docCode: updated.code,
       action: status === "APPROVED" ? "APPROVED" : status === "REJECTED" ? "REJECTED" : "UPDATED",
       session,
+      actorNameOverride: actingManager ? actingManager.fullName : undefined,
       details: `${status === "APPROVED" ? "اعتماد" : status === "REJECTED" ? "رفض" : "تحديث"} طلب ${updated.leaveType.name} للموظف «${updated.employee.fullName}» (${updated.fromDate} ← ${updated.toDate})`,
     });
 

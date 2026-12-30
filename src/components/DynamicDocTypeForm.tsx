@@ -351,6 +351,62 @@ export function DynamicDocTypeForm({
           .filter(Boolean)
           .join(" ");
       }
+
+      // Smart Org Hierarchy auto-sync inside Employee profile:
+      // Selecting a manager in "معتمد النفقات" or "إرسال التقارير إلى" syncs empty approver fields cleanly
+      if (docType === "Employee") {
+        const isDefaultOrEmpty = (v: unknown) => {
+          const s = String(v ?? "").trim();
+          return !s || s === "مدير الموارد البشرية";
+        };
+        if (fieldname === "expense_approver" && val) {
+          const opt = (linkOptions["User"] || []).find((o) => o.value === val);
+          if (isDefaultOrEmpty(next.leave_approver)) next.leave_approver = val;
+          if (isDefaultOrEmpty(next.shift_request_approver)) next.shift_request_approver = val;
+          if (!next.reports_to && opt?.meta?.employeeId) {
+            next.reports_to = String(opt.meta.employeeId);
+          }
+        } else if (fieldname === "leave_approver" && val) {
+          const opt = (linkOptions["User"] || []).find((o) => o.value === val);
+          if (!next.reports_to && opt?.meta?.employeeId) {
+            next.reports_to = String(opt.meta.employeeId);
+          }
+        } else if (fieldname === "reports_to" && val) {
+          const opt = (linkOptions["Employee"] || []).find((o) => o.value === val);
+          const approverKey = opt?.meta?.approverKey ? String(opt.meta.approverKey) : "";
+          if (approverKey) {
+            if (isDefaultOrEmpty(next.expense_approver)) next.expense_approver = approverKey;
+            if (isDefaultOrEmpty(next.leave_approver)) next.leave_approver = approverKey;
+            if (isDefaultOrEmpty(next.shift_request_approver)) next.shift_request_approver = approverKey;
+          }
+        }
+      }
+
+      // Auto-populate assigned manager/approver & department on Leave Application, Employee Permission, Expense Claim
+      if (
+        fieldname === "employee" &&
+        val &&
+        (docType === "Leave Application" ||
+          docType === "Employee Permission" ||
+          docType === "Expense Claim")
+      ) {
+        const empOpt = (linkOptions["Employee"] || []).find((o) => o.value === val);
+        if (empOpt?.meta) {
+          if (empOpt.meta.departmentId && "department" in next) {
+            next.department = String(empOpt.meta.departmentId);
+          }
+          if (
+            (docType === "Leave Application" || docType === "Employee Permission") &&
+            empOpt.meta.leaveApprover
+          ) {
+            next.leave_approver = String(empOpt.meta.leaveApprover);
+          }
+          if (docType === "Expense Claim" && empOpt.meta.expenseApprover) {
+            next.expense_approver = String(empOpt.meta.expenseApprover);
+          }
+        }
+      }
+
       return next;
     });
     if (missingFieldNames.has(fieldname)) {
@@ -576,15 +632,22 @@ export function DynamicDocTypeForm({
       const useFreeText = freeTextLinks[f.n] || opts.length === 0;
 
       if (!useFreeText) {
+        const strVal = String(val);
+        const hasCurrentInOpts = !strVal || opts.some((o) => o.value === strVal);
         return (
           <div className="flex items-center gap-1">
             <select
-              value={String(val)}
+              value={strVal}
               disabled={isDisabled}
               onChange={(e) => setFieldValue(f.n, e.target.value)}
               className={`${baseCls} flex-1`}
             >
               <option value="">اختر {f.l || targetDt}...</option>
+              {!hasCurrentInOpts && (
+                <option key="__current__" value={strVal}>
+                  {strVal}
+                </option>
+              )}
               {opts.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}

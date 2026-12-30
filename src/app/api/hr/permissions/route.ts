@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { generateDocCode } from "@/lib/format";
 import { logAudit } from "@/lib/audit";
+import {
+  DEFAULT_GENERIC_APPROVER,
+  doesRequestBelongToManager,
+  getEffectiveApprover,
+  resolveEmployeeByRef,
+} from "@/lib/employeeHierarchy";
 
 export async function GET() {
   const permissions = await prisma.employeePermission.findMany({
@@ -58,6 +64,23 @@ export async function POST(req: Request) {
     };
     const durationMinutes = Math.max(15, toMins(toTime) - toMins(fromTime));
 
+    const allEmployees = await prisma.employee.findMany({
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        email: true,
+        leaveApprover: true,
+        extraFieldsJson: true,
+      },
+    });
+    const explicitApprover = String(raw.leave_approver || "").trim();
+    const resolvedFirstApprover =
+      explicitApprover && explicitApprover !== DEFAULT_GENERIC_APPROVER
+        ? explicitApprover
+        : getEffectiveApprover(emp, allEmployees, "permission").label;
+    const explicitSecondApprover = String(raw.second_approver || "").trim();
+
     const permission = await prisma.employeePermission.create({
       data: {
         code: generateDocCode("PRM"),
@@ -70,8 +93,8 @@ export async function POST(req: Request) {
         month,
         balanceBefore,
         status: "DRAFT",
-        firstApprover: emp?.leaveApprover || "مدير الموارد البشرية",
-        secondApprover: settings?.permissionSecondApprover || "أمين عام الجامعة",
+        firstApprover: resolvedFirstApprover,
+        secondApprover: explicitSecondApprover || settings?.permissionSecondApprover || "أمين عام الجامعة",
         reason: reason || null,
       },
       include: { employee: { include: { department: true } } },
@@ -83,7 +106,7 @@ export async function POST(req: Request) {
       docCode: permission.code,
       action: "CREATED",
       session,
-      details: `تسجيل إذن ${permission.permissionType === "MORNING" ? "صباحي" : "مسائي"} للموظف «${emp.fullName}» بتاريخ ${permissionDate} (${fromTime} - ${toTime})`,
+      details: `تسجيل إذن ${permission.permissionType === "MORNING" ? "صباحي" : "مسائي"} للموظف «${emp.fullName}» بتاريخ ${permissionDate} (${fromTime} - ${toTime}) — المعتمد الأول: ${resolvedFirstApprover}`,
     });
 
     return NextResponse.json({ permission }, { status: 201 });
@@ -100,10 +123,44 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "حساب الاستعراض فقط لا يملك صلاحية الاعتماد" }, { status: 403 });
     }
     const body = await req.json();
-    const { id, action } = body; // action: SUBMIT_FIRST | APPROVE_SECOND | REJECT
+    const { id, action, actingManagerId } = body; // action: SUBMIT_FIRST | APPROVE_SECOND | REJECT
 
     const perm = await prisma.employeePermission.findUnique({ where: { id } });
     if (!perm) return NextResponse.json({ error: "الإذن غير موجود" }, { status: 404 });
+
+    const allEmployees = await prisma.employee.findMany({
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        email: true,
+        leaveApprover: true,
+        extraFieldsJson: true,
+      },
+    });
+    const actingManager = actingManagerId
+      ? allEmployees.find((e) => e.id === String(actingManagerId)) || null
+      : null;
+
+    if (session?.role === "EMPLOYEE") {
+      const sessionEmp =
+        resolveEmployeeByRef(session.email, allEmployees) ||
+        resolveEmployeeByRef(session.fullName, allEmployees);
+      const isAuthorized =
+        sessionEmp &&
+        doesRequestBelongToManager({
+          employeeId: perm.employeeId,
+          approverText: perm.firstApprover,
+          manager: sessionEmp,
+          employees: allEmployees,
+        });
+      if (!isAuthorized) {
+        return NextResponse.json(
+          { error: `صلاحية اعتماد هذا الإذن محصورة في المدير المعتمد (${perm.firstApprover || DEFAULT_GENERIC_APPROVER}) أو إدارة الموارد البشرية` },
+          { status: 403 }
+        );
+      }
+    }
 
     let nextStatus = perm.status;
     if (action === "SUBMIT_FIRST") nextStatus = "WAITING_SECOND_APPROVAL";
@@ -150,6 +207,7 @@ export async function PATCH(req: Request) {
             ? "REJECTED"
             : "SUBMITTED",
       session,
+      actorNameOverride: actingManager ? actingManager.fullName : undefined,
       details:
         nextStatus === "APPROVED"
           ? `اعتماد نهائي لإذن الموظف «${updated.employee.fullName}» (${updated.permissionDate}) وربطه بسجل الحضور`

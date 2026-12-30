@@ -19,6 +19,7 @@ import {
   Send,
   FileSpreadsheet,
   Scale,
+  GitBranch,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { NmuShell } from "@/components/NmuShell";
@@ -37,6 +38,12 @@ import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
 import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 import { ScopedTabLogs } from "@/components/ScopedTabLogs";
+import { OrgHierarchyPanel } from "@/components/hr/OrgHierarchyPanel";
+import {
+  doesRequestBelongToManager,
+  getEmployeeManager,
+  type HierarchyEmployeeLike,
+} from "@/lib/employeeHierarchy";
 
 type HrWorkspaceId =
   | "hr"
@@ -310,6 +317,9 @@ function HrWorkspacesInner() {
 
   const [empSearch, setEmpSearch] = useState("");
   const [empDeptFilter, setEmpDeptFilter] = useState("");
+  const [showOrgHierarchy, setShowOrgHierarchy] = useState(false);
+  const [leaveManagerFilter, setLeaveManagerFilter] = useState("");
+  const [permManagerFilter, setPermManagerFilter] = useState("");
   const [statementEmp, setStatementEmp] = useState<any>(null);
   const [activityRefreshKey, setActivityRefreshKey] = useState(0);
   const [inspectedDoc, setInspectedDoc] = useState<{
@@ -543,6 +553,21 @@ function HrWorkspacesInner() {
     }
   }
 
+  async function handleSetManager(employeeId: string, managerId: string) {
+    setSubmitting(true);
+    const res = await fetch("/api/hr/employees", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "SET_MANAGER", id: employeeId, managerId }),
+    });
+    const out = await res.json();
+    setSubmitting(false);
+    if (!res.ok) return notify(out.error || "تعذر تعيين المدير المباشر", "danger");
+    notify(managerId ? "تم تحديث المدير المباشر ومعتمد الإجازات والأذونات بنجاح" : "تم إلغاء تعيين المدير المباشر");
+    setActivityRefreshKey((k) => k + 1);
+    await loadData(true);
+  }
+
   async function handleCreatePermission(formData: Record<string, unknown>) {
     setSubmitting(true);
     const res = await fetch("/api/hr/permissions", {
@@ -559,11 +584,15 @@ function HrWorkspacesInner() {
     loadData();
   }
 
-  async function handlePermissionAction(id: string, action: "SUBMIT_FIRST" | "APPROVE_SECOND" | "REJECT") {
+  async function handlePermissionAction(
+    id: string,
+    action: "SUBMIT_FIRST" | "APPROVE_SECOND" | "REJECT",
+    actingManagerId?: string
+  ) {
     const res = await fetch("/api/hr/permissions", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, action }),
+      body: JSON.stringify({ id, action, actingManagerId }),
     });
     const out = await res.json();
     if (!res.ok) return notify(out.error || "خطأ", "danger");
@@ -594,13 +623,18 @@ function HrWorkspacesInner() {
     loadData();
   }
 
-  async function handleLeaveStatus(id: string, status: "APPROVED" | "REJECTED") {
+  async function handleLeaveStatus(
+    id: string,
+    status: "APPROVED" | "REJECTED",
+    actingManagerId?: string
+  ) {
     const res = await fetch("/api/hr/leaves", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
+      body: JSON.stringify({ id, status, actingManagerId }),
     });
-    if (!res.ok) return notify("تعذر تحديث حالة الإجازة", "danger");
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) return notify(out.error || "تعذر تحديث حالة الإجازة", "danger");
     notify(status === "APPROVED" ? "تم اعتماد الإجازة" : "تم رفض طلب الإجازة");
     setActivityRefreshKey((k) => k + 1);
     loadData();
@@ -782,12 +816,37 @@ function HrWorkspacesInner() {
                   <option value="">كل الإدارات</option>
                   {data.departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => setShowOrgHierarchy((v) => !v)}
+                  className={`py-1.5 px-3 rounded-[6px] text-[12px] font-bold inline-flex items-center gap-1.5 border transition-colors ${
+                    showOrgHierarchy
+                      ? "bg-[#0F2239] text-white border-[#0F2239]"
+                      : "bg-white text-[#0F2239] border-[#DCE2EB] hover:border-[#931A23]"
+                  }`}
+                >
+                  <GitBranch className="w-4 h-4" />
+                  <span>{showOrgHierarchy ? "إخفاء الهرم الوظيفي" : "الهرم الوظيفي والاعتمادات"}</span>
+                </button>
                 <button type="button" onClick={() => handleOpenTab(NEW_EMPLOYEE_TAB)} className="nmu-btn-primary py-1.5 text-[12px]">
                   <Plus className="w-4 h-4" /><span>تسجيل موظف جديد</span>
                 </button>
               </div>
             }
           />
+
+          {showOrgHierarchy && (
+            <OrgHierarchyPanel
+              employees={data.employees || []}
+              leaveApplications={data.leaveApplications || []}
+              permissions={data.permissions || []}
+              onOpenEmployee={openEmployeeProfile}
+              onSetManager={handleSetManager}
+              onApproveLeave={handleLeaveStatus}
+              onPermissionAction={handlePermissionAction}
+              busy={submitting}
+            />
+          )}
 
           {statementEmp && (
             <div className="p-4 rounded-[8px] bg-[#F8FAFC] border border-[#0F2239]/25 space-y-2 text-[12.5px]">
@@ -809,6 +868,7 @@ function HrWorkspacesInner() {
                   <th className="text-right py-3 px-3 font-bold">الكود</th>
                   <th className="text-right py-3 px-3 font-bold">الموظف والرقم القومي</th>
                   <th className="text-right py-3 px-3 font-bold">الإدارة</th>
+                  <th className="text-right py-3 px-3 font-bold">المدير المباشر / المعتمد</th>
                   <th className="text-right py-3 px-3 font-bold">التعاقد والنسبة</th>
                   <th className="text-right py-3 px-3 font-bold">الوردية</th>
                   <th className="text-right py-3 px-3 font-bold">الأساسي</th>
@@ -817,9 +877,21 @@ function HrWorkspacesInner() {
               </thead>
               <tbody className="divide-y divide-[#E8ECF2]">
                 {filteredEmployees.length === 0 ? (
-                  <tr><td colSpan={7} className="py-8 text-center text-[#6B7787]">لا يوجد موظفون مسجلون حالياً — اضغط &quot;تسجيل موظف جديد&quot;.</td></tr>
+                  <tr><td colSpan={8} className="py-8 text-center text-[#6B7787]">لا يوجد موظفون مسجلون حالياً — اضغط &quot;تسجيل موظف جديد&quot;.</td></tr>
                 ) : (
-                  filteredEmployees.map((emp: any) => (
+                  filteredEmployees.map((emp: any) => {
+                    const mgr = getEmployeeManager(
+                      emp as HierarchyEmployeeLike,
+                      (data.employees || []) as HierarchyEmployeeLike[]
+                    );
+                    const directReportsCnt = (data.employees || []).filter((other: any) => {
+                      const otherMgr = getEmployeeManager(
+                        other as HierarchyEmployeeLike,
+                        (data.employees || []) as HierarchyEmployeeLike[]
+                      );
+                      return otherMgr?.id === emp.id;
+                    }).length;
+                    return (
                     <tr key={emp.id} className="hover:bg-[#F8F9FC]">
                       <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">
                         <button type="button" onClick={() => openEmployeeProfile(emp)} className="hover:underline">
@@ -827,12 +899,33 @@ function HrWorkspacesInner() {
                         </button>
                       </td>
                       <td className="py-2.5 px-3">
-                        <button type="button" onClick={() => openEmployeeProfile(emp)} className="text-right hover:underline">
-                          <p className="font-bold text-[#0F2239]">{emp.fullName}</p>
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button type="button" onClick={() => openEmployeeProfile(emp)} className="text-right hover:underline">
+                            <p className="font-bold text-[#0F2239]">{emp.fullName}</p>
+                          </button>
+                          {directReportsCnt > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#FFF5F6] text-[#931A23] border border-[#931A23]/20 text-[10px] font-bold">
+                              مدير ({directReportsCnt})
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-[#6B7787]">{emp.designation} • قومي: {emp.nationalId}</p>
                       </td>
                       <td className="py-2.5 px-3">{emp.department?.name || "—"}</td>
+                      <td className="py-2.5 px-3 text-[12px]">
+                        {mgr ? (
+                          <button
+                            type="button"
+                            onClick={() => openEmployeeProfile(mgr)}
+                            className="text-right font-semibold text-[#0F2239] hover:text-[#931A23] hover:underline"
+                          >
+                            {mgr.fullName}
+                            <span className="block font-mono text-[10.5px] text-[#6B7787]">{mgr.employeeCode}</span>
+                          </button>
+                        ) : (
+                          <span className="text-[#94A0B0]">—</span>
+                        )}
+                      </td>
                       <td className="py-2.5 px-3"><StatusBadge tone={emp.employmentType === "SECONDED" ? "warning" : "success"}>{EMPLOYMENT_TYPE_LABELS[emp.employmentType] || emp.employmentType} ({emp.salaryPercent}%)</StatusBadge></td>
                       <td className="py-2.5 px-3 text-[12px]">{emp.shift?.name || "—"}</td>
                       <td className="py-2.5 px-3 font-bold">{formatEGP(emp.baseSalary)}</td>
@@ -847,7 +940,8 @@ function HrWorkspacesInner() {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -858,6 +952,20 @@ function HrWorkspacesInner() {
 
     // 2. الإجازات وأنواع الإجازات (Leave Application / Leave Type)
     if (tab.linkTo === "Leave Application" || tab.linkTo === "Leave Type") {
+      const selectedLeaveMgr = leaveManagerFilter
+        ? (data.employees || []).find((e: any) => e.id === leaveManagerFilter) || null
+        : null;
+      const visibleLeaves = selectedLeaveMgr
+        ? (data.leaveApplications || []).filter((la: any) =>
+            doesRequestBelongToManager({
+              employeeId: la.employeeId,
+              approverText: la.approverName,
+              manager: selectedLeaveMgr,
+              employees: data.employees || [],
+            })
+          )
+        : data.leaveApplications || [];
+
       return (
         <div className="space-y-5">
           <div className="nmu-card p-5">
@@ -865,13 +973,28 @@ function HrWorkspacesInner() {
               title="أنواع الإجازات وإعدادات الأثر الرجعي (leave_type_setting)"
               icon={CalendarDays}
               actions={
-                <button
-                  type="button"
-                  onClick={() => setShowCreate(showCreate === "leave" ? null : "leave")}
-                  className="nmu-btn-primary py-1.5 text-[12px]"
-                >
-                  <Plus className="w-4 h-4" /><span>{showCreate === "leave" ? "إغلاق النموذج" : "تقديم طلب إجازة"}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={leaveManagerFilter}
+                    onChange={(e) => setLeaveManagerFilter(e.target.value)}
+                    className="nmu-input py-1.5 text-[12px] w-56"
+                    title="تصفية واعتماد طلبات فريق مدير محدد"
+                  >
+                    <option value="">كل طلبات الإجازات (كل المديرين)</option>
+                    {(data.employees || []).map((e: any) => (
+                      <option key={e.id} value={e.id}>
+                        فريق المدير: {e.fullName} ({e.employeeCode})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowCreate(showCreate === "leave" ? null : "leave")}
+                    className="nmu-btn-primary py-1.5 text-[12px]"
+                  >
+                    <Plus className="w-4 h-4" /><span>{showCreate === "leave" ? "إغلاق النموذج" : "تقديم طلب إجازة"}</span>
+                  </button>
+                </div>
               }
             />
             {showCreate === "leave" && (
@@ -904,15 +1027,16 @@ function HrWorkspacesInner() {
                   <th className="text-right py-2.5 px-4 font-bold">الموظف</th>
                   <th className="text-right py-2.5 px-4 font-bold">النوع</th>
                   <th className="text-right py-2.5 px-4 font-bold">الفترة</th>
+                  <th className="text-right py-2.5 px-4 font-bold">المدير المعتمد</th>
                   <th className="text-right py-2.5 px-4 font-bold">الحالة</th>
                   <th className="text-right py-2.5 px-4 font-bold">إجراء</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8ECF2]">
-                {data.leaveApplications.length === 0 ? (
-                  <tr><td colSpan={6} className="py-7 text-center text-[#6B7787]">لا توجد طلبات إجازات مسجلة حالياً.</td></tr>
+                {visibleLeaves.length === 0 ? (
+                  <tr><td colSpan={7} className="py-7 text-center text-[#6B7787]">لا توجد طلبات إجازات مسجلة حالياً.</td></tr>
                 ) : (
-                  data.leaveApplications.map((la: any) => (
+                  visibleLeaves.map((la: any) => (
                     <tr key={la.id}>
                       <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">
                         <button
@@ -938,12 +1062,13 @@ function HrWorkspacesInner() {
                       <td className="py-2.5 px-4 font-bold">{la.employee?.fullName}</td>
                       <td className="py-2.5 px-4">{la.leaveType?.name}</td>
                       <td className="py-2.5 px-4 font-mono">{la.fromDate} ← {la.toDate} ({la.totalDays} يوم)</td>
+                      <td className="py-2.5 px-4 text-[12px] font-semibold text-[#0F2239]">{la.approverName || "—"}</td>
                       <td className="py-2.5 px-4"><StatusBadge tone={la.status === "APPROVED" ? "success" : la.status === "REJECTED" ? "danger" : "warning"}>{la.status === "APPROVED" ? "معتمدة" : la.status === "REJECTED" ? "مرفوضة" : "قيد المراجعة"}</StatusBadge></td>
                       <td className="py-2.5 px-4">
                         {la.status === "OPEN" ? (
                           <div className="flex gap-1.5">
-                            <button type="button" onClick={() => handleLeaveStatus(la.id, "APPROVED")} className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#1F7A4D] text-[11px] font-bold">اعتماد</button>
-                            <button type="button" onClick={() => handleLeaveStatus(la.id, "REJECTED")} className="px-2.5 py-1 rounded bg-[#FEE2E2] text-[#931A23] text-[11px] font-bold">رفض</button>
+                            <button type="button" onClick={() => handleLeaveStatus(la.id, "APPROVED", selectedLeaveMgr?.id)} className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#1F7A4D] text-[11px] font-bold">اعتماد</button>
+                            <button type="button" onClick={() => handleLeaveStatus(la.id, "REJECTED", selectedLeaveMgr?.id)} className="px-2.5 py-1 rounded bg-[#FEE2E2] text-[#931A23] text-[11px] font-bold">رفض</button>
                           </div>
                         ) : "—"}
                       </td>
@@ -986,6 +1111,20 @@ function HrWorkspacesInner() {
 
     // 3. أذونات الحضور والانصراف (Employee Permission & Permission Settings)
     if (tab.linkTo === "Employee Permission" || tab.linkTo === "Permission Settings") {
+      const selectedPermMgr = permManagerFilter
+        ? (data.employees || []).find((e: any) => e.id === permManagerFilter) || null
+        : null;
+      const visiblePerms = selectedPermMgr
+        ? (data.permissions || []).filter((p: any) =>
+            doesRequestBelongToManager({
+              employeeId: p.employeeId,
+              approverText: p.firstApprover,
+              manager: selectedPermMgr,
+              employees: data.employees || [],
+            })
+          )
+        : data.permissions || [];
+
       return (
         <div className="nmu-card p-5 space-y-4">
           <SectionHeader
@@ -993,13 +1132,28 @@ function HrWorkspacesInner() {
             subtitle={`الحد الشهري: ${data.settings?.maxPermissionsPerMonth ?? 2} إذن شهرياً • المعتمد الثاني: ${data.settings?.permissionSecondApprover}`}
             icon={ShieldCheck}
             actions={
-              <button
-                type="button"
-                onClick={() => setShowCreate(showCreate === "perm" ? null : "perm")}
-                className="nmu-btn-primary py-1.5 text-[12px]"
-              >
-                <Plus className="w-4 h-4" /><span>{showCreate === "perm" ? "إغلاق النموذج" : "إذن موظف جديد"}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={permManagerFilter}
+                  onChange={(e) => setPermManagerFilter(e.target.value)}
+                  className="nmu-input py-1.5 text-[12px] w-56"
+                  title="تصفية واعتماد أذونات فريق مدير محدد"
+                >
+                  <option value="">كل الأذونات (كل المديرين)</option>
+                  {(data.employees || []).map((e: any) => (
+                    <option key={e.id} value={e.id}>
+                      فريق المدير: {e.fullName} ({e.employeeCode})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(showCreate === "perm" ? null : "perm")}
+                  className="nmu-btn-primary py-1.5 text-[12px]"
+                >
+                  <Plus className="w-4 h-4" /><span>{showCreate === "perm" ? "إغلاق النموذج" : "إذن موظف جديد"}</span>
+                </button>
+              </div>
             }
           />
           {showCreate === "perm" && (
@@ -1018,15 +1172,16 @@ function HrWorkspacesInner() {
                 <th className="text-right py-3 px-4 font-bold">الموظف</th>
                 <th className="text-right py-3 px-4 font-bold">النوع والتاريخ</th>
                 <th className="text-right py-3 px-4 font-bold">المدة</th>
+                <th className="text-right py-3 px-4 font-bold">المدير المعتمد</th>
                 <th className="text-right py-3 px-4 font-bold">الحالة</th>
                 <th className="text-right py-3 px-4 font-bold">الاعتماد</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8ECF2]">
-              {data.permissions.length === 0 ? (
-                <tr><td colSpan={6} className="py-7 text-center text-[#6B7787]">لا توجد أذونات حضور أو انصراف مسجلة حالياً.</td></tr>
+              {visiblePerms.length === 0 ? (
+                <tr><td colSpan={7} className="py-7 text-center text-[#6B7787]">لا توجد أذونات حضور أو انصراف مسجلة حالياً.</td></tr>
               ) : (
-                data.permissions.map((p: any) => (
+                visiblePerms.map((p: any) => (
                   <tr key={p.id}>
                     <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">
                       <button
@@ -1052,12 +1207,13 @@ function HrWorkspacesInner() {
                     <td className="py-2.5 px-4 font-bold">{p.employee?.fullName}</td>
                     <td className="py-2.5 px-4">{p.permissionType === "MORNING" ? "صباحي" : "مسائي"} ({p.permissionDate})</td>
                     <td className="py-2.5 px-4 font-mono">{p.fromTime} – {p.toTime}</td>
+                    <td className="py-2.5 px-4 text-[12px] font-semibold text-[#0F2239]">{p.firstApprover || "—"}</td>
                     <td className="py-2.5 px-4"><StatusBadge tone={p.status === "APPROVED" ? "success" : p.status === "WAITING_SECOND_APPROVAL" ? "info" : p.status === "REJECTED" ? "danger" : "warning"}>{PERMISSION_STATUS_LABELS[p.status] || p.status}</StatusBadge></td>
                     <td className="py-2.5 px-4">
                       <div className="flex gap-1.5">
-                        {p.status === "DRAFT" && <button type="button" onClick={() => handlePermissionAction(p.id, "SUBMIT_FIRST")} className="px-2.5 py-1 rounded bg-[#E0F7FA] text-[#008B9B] text-[11px] font-bold inline-flex items-center gap-1"><Send className="w-3 h-3" /><span>اعتماد أول</span></button>}
-                        {p.status === "WAITING_SECOND_APPROVAL" && <button type="button" onClick={() => handlePermissionAction(p.id, "APPROVE_SECOND")} className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#1F7A4D] text-[11px] font-bold inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /><span>اعتماد نهائي</span></button>}
-                        {["DRAFT", "WAITING_SECOND_APPROVAL"].includes(p.status) && <button type="button" onClick={() => handlePermissionAction(p.id, "REJECT")} className="px-2.5 py-1 rounded bg-[#FEE2E2] text-[#931A23] text-[11px] font-bold inline-flex items-center gap-1"><XCircle className="w-3 h-3" /><span>رفض</span></button>}
+                        {p.status === "DRAFT" && <button type="button" onClick={() => handlePermissionAction(p.id, "SUBMIT_FIRST", selectedPermMgr?.id)} className="px-2.5 py-1 rounded bg-[#E0F7FA] text-[#008B9B] text-[11px] font-bold inline-flex items-center gap-1"><Send className="w-3 h-3" /><span>اعتماد أول</span></button>}
+                        {p.status === "WAITING_SECOND_APPROVAL" && <button type="button" onClick={() => handlePermissionAction(p.id, "APPROVE_SECOND", selectedPermMgr?.id)} className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#1F7A4D] text-[11px] font-bold inline-flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /><span>اعتماد نهائي</span></button>}
+                        {["DRAFT", "WAITING_SECOND_APPROVAL"].includes(p.status) && <button type="button" onClick={() => handlePermissionAction(p.id, "REJECT", selectedPermMgr?.id)} className="px-2.5 py-1 rounded bg-[#FEE2E2] text-[#931A23] text-[11px] font-bold inline-flex items-center gap-1"><XCircle className="w-3 h-3" /><span>رفض</span></button>}
                       </div>
                     </td>
                   </tr>

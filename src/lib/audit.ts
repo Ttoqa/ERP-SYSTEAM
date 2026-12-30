@@ -22,6 +22,7 @@ export async function logAudit(params: {
     | "LOGIN"
     | "LOGOUT";
   session?: SessionPayload | null;
+  actorNameOverride?: string | null;
   details?: string | null;
 }) {
   try {
@@ -32,7 +33,7 @@ export async function logAudit(params: {
         docCode: params.docCode || null,
         action: params.action,
         actorUserId: params.session?.userId || null,
-        actorName: params.session?.fullName || "مستخدم النظام",
+        actorName: params.actorNameOverride || params.session?.fullName || "مستخدم النظام",
         actorRole: params.session?.role || "SUPER_ADMIN",
         details: params.details || null,
       },

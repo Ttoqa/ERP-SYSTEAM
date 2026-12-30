@@ -3,6 +3,11 @@ import fs from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import type { DocTypeSchema, LinkOption } from "@/lib/doctypeSchemaTypes";
+import {
+  formatEmployeeApproverKey,
+  getEffectiveApprover,
+  parseEmployeeApprovers,
+} from "@/lib/employeeHierarchy";
 
 let cachedSchemas: Record<string, DocTypeSchema> | null = null;
 
@@ -170,12 +175,30 @@ async function resolveLinkOptions(targets: string[]): Promise<Record<string, Lin
             break;
           }
           case "Employee": {
-            const list = await prisma.employee.findMany({ orderBy: { employeeCode: "asc" } });
-            result[target] = list.map((e) => ({
-              value: e.id,
-              label: `${e.employeeCode} — ${e.fullName}`,
-              id: e.id,
-            }));
+            const list = await prisma.employee.findMany({
+              include: { department: true },
+              orderBy: { employeeCode: "asc" },
+            });
+            result[target] = list.map((e) => {
+              const approvers = parseEmployeeApprovers(e);
+              const effectiveLeave = getEffectiveApprover(e, list, "leave");
+              const effectiveExpense = getEffectiveApprover(e, list, "expense");
+              return {
+                value: e.id,
+                label: `${e.employeeCode} — ${e.fullName}${e.designation ? ` (${e.designation})` : ""}`,
+                id: e.id,
+                meta: {
+                  employeeCode: e.employeeCode,
+                  fullName: e.fullName,
+                  approverKey: formatEmployeeApproverKey(e),
+                  departmentId: e.departmentId || "",
+                  reportsTo: approvers.reportsTo,
+                  expenseApprover: effectiveExpense.label,
+                  leaveApprover: effectiveLeave.label,
+                  shiftRequestApprover: approvers.shiftRequestApprover || effectiveLeave.label,
+                },
+              };
+            });
             break;
           }
           case "Employee Grade": {
@@ -256,8 +279,32 @@ async function resolveLinkOptions(targets: string[]): Promise<Record<string, Lin
             break;
           }
           case "User": {
-            const list = await prisma.user.findMany({ orderBy: { fullName: "asc" } });
-            result[target] = list.map((u) => ({ value: u.email, label: `${u.fullName} (${u.email})`, id: u.id }));
+            const [emps, users] = await Promise.all([
+              prisma.employee.findMany({
+                include: { department: true },
+                orderBy: { employeeCode: "asc" },
+              }),
+              prisma.user.findMany({ orderBy: { fullName: "asc" } }),
+            ]);
+            const empOpts: LinkOption[] = emps.map((e) => ({
+              value: formatEmployeeApproverKey(e),
+              label: `${e.fullName} (${e.employeeCode}${e.designation ? ` • ${e.designation}` : ""}${e.department?.name ? ` — ${e.department.name}` : ""})`,
+              id: e.id,
+              meta: {
+                isEmployee: true,
+                employeeId: e.id,
+                employeeCode: e.employeeCode,
+                fullName: e.fullName,
+                email: e.email || "",
+              },
+            }));
+            const userOpts: LinkOption[] = users.map((u) => ({
+              value: u.email,
+              label: `${u.fullName} (${u.email} — حساب نظام)`,
+              id: u.id,
+              meta: { isUser: true, email: u.email, fullName: u.fullName },
+            }));
+            result[target] = [...empOpts, ...userOpts];
             break;
           }
           case "Purchase Order": {

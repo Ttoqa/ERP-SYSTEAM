@@ -10,6 +10,12 @@ import {
   getEmployeeFieldLabels,
   mergeHistoricalAuditLogs,
 } from "@/lib/employeeFieldAudit";
+import {
+  DEFAULT_GENERIC_APPROVER,
+  formatEmployeeApproverKey,
+  resolveEmployeeByRef,
+  wouldCreateHierarchyCycle,
+} from "@/lib/employeeHierarchy";
 
 const STATUS_MAP: Record<string, string> = {
   Active: "ACTIVE",
@@ -194,6 +200,14 @@ export async function POST(req: Request) {
       ? { ...raw, employee_name: fullName }
       : null;
 
+    const rawLeaveApprover = String(body.leaveApprover || raw.leave_approver || "").trim();
+    const rawExpenseApprover = String(raw.expense_approver || "").trim();
+    const resolvedLeaveApprover =
+      (rawLeaveApprover && rawLeaveApprover !== DEFAULT_GENERIC_APPROVER ? rawLeaveApprover : "") ||
+      rawExpenseApprover ||
+      rawLeaveApprover ||
+      DEFAULT_GENERIC_APPROVER;
+
     const employee = await prisma.employee.create({
       data: {
         employeeCode,
@@ -232,7 +246,7 @@ export async function POST(req: Request) {
           null,
         insuranceDate: String(body.insuranceDate || raw.custom_insurance_date || "").trim() || null,
         healthInsuranceNo: String(body.healthInsuranceNo || raw.health_insurance_no || "").trim() || null,
-        leaveApprover: String(body.leaveApprover || raw.leave_approver || "مدير الموارد البشرية"),
+        leaveApprover: resolvedLeaveApprover,
         extraFieldsJson: extraData ? JSON.stringify(extraData) : null,
       },
       include: { department: true, grade: true, shift: true, costCenter: true },
@@ -306,6 +320,143 @@ export async function PATCH(req: Request) {
     const prevExtra = parseJsonSafe(existing.extraFieldsJson);
     const prevFieldAudit = extractFieldAuditFromExtra(existing.extraFieldsJson);
     delete prevExtra[FIELD_AUDIT_META_KEY];
+
+    const allEmployees = await prisma.employee.findMany({
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        email: true,
+        leaveApprover: true,
+        extraFieldsJson: true,
+      },
+    });
+    const empLabelById = new Map(allEmployees.map((e) => [e.id, formatEmployeeApproverKey(e)]));
+
+    // Quick Org Hierarchy action: assign/clear direct manager & sync approvers in 1 click
+    if (body.action === "SET_MANAGER") {
+      const managerId = String(body.managerId || "").trim();
+      let managerKey = "";
+      if (managerId) {
+        if (managerId === existing.id) {
+          return NextResponse.json({ error: "لا يمكن تعيين الموظف كمدير مباشر لنفسه" }, { status: 400 });
+        }
+        if (wouldCreateHierarchyCycle(existing.id, managerId, allEmployees)) {
+          return NextResponse.json(
+            { error: "لا يمكن تعيين هذا المدير لأنه يتبع هذا الموظف في الهرم الوظيفي (حلقة دائرية)" },
+            { status: 400 }
+          );
+        }
+        const mgr = allEmployees.find((e) => e.id === managerId);
+        if (!mgr) {
+          return NextResponse.json({ error: "المدير المختار غير موجود" }, { status: 404 });
+        }
+        managerKey = formatEmployeeApproverKey(mgr);
+      }
+
+      const actorName = session?.fullName || "مستخدم النظام";
+      const actorRole = session?.role || undefined;
+      const nowIso = new Date().toISOString();
+      const nextFieldAudit: Record<string, FieldAuditEntry> = { ...prevFieldAudit };
+      const changes: string[] = [];
+
+      const oldReportsToLabel = prevExtra.reports_to
+        ? empLabelById.get(String(prevExtra.reports_to)) || String(prevExtra.reports_to)
+        : "فارغ";
+      const newReportsToLabel = managerKey || "فارغ";
+      if (oldReportsToLabel !== newReportsToLabel) {
+        changes.push(`إرسال التقارير إلى: (${oldReportsToLabel} ← ${newReportsToLabel})`);
+        nextFieldAudit.reports_to = {
+          by: actorName,
+          role: actorRole,
+          at: nowIso,
+          oldVal: prevExtra.reports_to ? oldReportsToLabel : "",
+          newVal: managerKey,
+          label: "إرسال التقارير إلى",
+        };
+      }
+
+      const oldExp = String(prevExtra.expense_approver || "").trim() || "فارغ";
+      const newExp = managerKey || "فارغ";
+      if (oldExp !== newExp) {
+        changes.push(`معتمد النفقات: (${oldExp} ← ${newExp})`);
+        nextFieldAudit.expense_approver = {
+          by: actorName,
+          role: actorRole,
+          at: nowIso,
+          oldVal: oldExp === "فارغ" ? "" : oldExp,
+          newVal: managerKey,
+          label: "معتمد النفقات",
+        };
+      }
+
+      const oldLeave = String(prevExtra.leave_approver || existing.leaveApprover || "").trim() || "فارغ";
+      const newLeave = managerKey || DEFAULT_GENERIC_APPROVER;
+      if (oldLeave !== newLeave) {
+        changes.push(`المخول بالموافقة علي الاجازات: (${oldLeave} ← ${newLeave})`);
+        nextFieldAudit.leave_approver = {
+          by: actorName,
+          role: actorRole,
+          at: nowIso,
+          oldVal: oldLeave === "فارغ" ? "" : oldLeave,
+          newVal: newLeave,
+          label: "المخول بالموافقة علي الاجازات",
+        };
+      }
+
+      const updatedExtra: Record<string, unknown> = {
+        ...prevExtra,
+        reports_to: managerId,
+        expense_approver: managerKey,
+        leave_approver: managerKey || DEFAULT_GENERIC_APPROVER,
+        shift_request_approver: managerKey,
+        [FIELD_AUDIT_META_KEY]: nextFieldAudit,
+      };
+
+      const updatedEmp = await prisma.employee.update({
+        where: { id: existing.id },
+        data: {
+          leaveApprover: managerKey || DEFAULT_GENERIC_APPROVER,
+          extraFieldsJson: JSON.stringify(updatedExtra),
+        },
+        include: { department: true, grade: true, shift: true, costCenter: true },
+      });
+
+      if (changes.length > 0) {
+        await logAudit({
+          docType: "Employee",
+          docId: updatedEmp.id,
+          docCode: updatedEmp.employeeCode,
+          action: "UPDATED",
+          session,
+          details: changes.join("\n"),
+        });
+      }
+
+      return NextResponse.json({
+        employee: { ...updatedEmp, fieldAudit: nextFieldAudit },
+        changedFieldsCount: changes.length,
+        changes,
+      });
+    }
+
+    // Prevent self-assignment or cycles on form save
+    if (hasFormData) {
+      const candidateMgr =
+        resolveEmployeeByRef(String(raw.reports_to || ""), allEmployees) ||
+        resolveEmployeeByRef(String(raw.expense_approver || ""), allEmployees);
+      if (candidateMgr) {
+        if (candidateMgr.id === existing.id) {
+          return NextResponse.json({ error: "لا يمكن تعيين الموظف كمدير أو معتمد لنفسه" }, { status: 400 });
+        }
+        if (raw.reports_to && wouldCreateHierarchyCycle(existing.id, candidateMgr.id, allEmployees)) {
+          return NextResponse.json(
+            { error: "المدير المختار يتبع هذا الموظف بالفعل في الهرم الوظيفي (حلقة دائرية)" },
+            { status: 400 }
+          );
+        }
+      }
+    }
 
     let updateData: Prisma.EmployeeUncheckedUpdateInput = {};
     let mergedExtra: Record<string, unknown> | null = null;
@@ -429,8 +580,14 @@ export async function PATCH(req: Request) {
             ? String(raw.health_insurance_no || "").trim() || null
             : existing.healthInsuranceNo,
         leaveApprover:
-          "leave_approver" in raw
-            ? String(raw.leave_approver || "").trim() || null
+          "leave_approver" in raw || "expense_approver" in raw
+            ? (() => {
+                const lv = String(raw.leave_approver || "").trim();
+                const ex = String(raw.expense_approver || "").trim();
+                if (lv && lv !== DEFAULT_GENERIC_APPROVER) return lv;
+                if (ex) return ex;
+                return lv || null;
+              })()
             : existing.leaveApprover,
         extraFieldsJson: JSON.stringify(mergedExtra),
       };
@@ -472,8 +629,14 @@ export async function PATCH(req: Request) {
       const a = normalizeVal(oldVal);
       const b = normalizeVal(newVal);
       if (a === b) return;
-      const oldDisplay = formatDiffValue(a, key);
-      const newDisplay = formatDiffValue(b, key);
+      const resolveDisplay = (v: string) => {
+        if (key === "reports_to" && v && empLabelById.has(v)) {
+          return empLabelById.get(v)!;
+        }
+        return formatDiffValue(v, key);
+      };
+      const oldDisplay = resolveDisplay(a);
+      const newDisplay = resolveDisplay(b);
       changes.push(`${label}: (${oldDisplay} ← ${newDisplay})`);
       nextFieldAudit[auditKey] = {
         by: actorName,
