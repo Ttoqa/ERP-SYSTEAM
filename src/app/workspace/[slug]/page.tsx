@@ -19,6 +19,7 @@ import { ROLE_LABELS, type UserRole } from "@/lib/format";
 import { NMU_WORKSPACES } from "@/lib/workspaces";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { ScopedTabLogs } from "@/components/ScopedTabLogs";
+import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 
 type AdminSlug = "quality" | "support" | "users" | "tools" | "build";
 
@@ -75,12 +76,14 @@ export default function AdminWorkspacePage() {
   const [settingsForm, setSettingsForm] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [logRefreshKey, setLogRefreshKey] = useState(0);
+  const [inspectedUser, setInspectedUser] = useState<any>(null);
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
 
   useEffect(() => {
     setOpenTabs([]);
     setActiveTabId(null);
     setShowCreateUser(false);
+    setInspectedUser(null);
   }, [slug]);
 
   const notify = useCallback((msg: string, tone: "navy" | "success" | "danger" = "success") => {
@@ -295,7 +298,16 @@ export default function AdminWorkspacePage() {
                 const whCnt = u.allowedWarehouseIds ? u.allowedWarehouseIds.split(",").filter(Boolean).length : 0;
                 return (
                   <tr key={u.id}>
-                    <td className="py-2.5 px-4 font-bold text-[#0F2239]">{u.fullName}</td>
+                    <td className="py-2.5 px-4 font-bold text-[#0F2239]">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedUser(inspectedUser?.id === u.id ? null : u)}
+                        className="hover:text-[#931A23] hover:underline text-right"
+                        title="عرض نشاط هذا المستخدم"
+                      >
+                        {u.fullName}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-4 font-mono text-[12px]" dir="ltr">{u.email}</td>
                     <td className="py-2.5 px-4"><StatusBadge tone="info">{ROLE_LABELS[u.role as UserRole] || u.role}</StatusBadge></td>
                     <td className="py-2.5 px-4 text-[11.5px] text-[#556171]">
@@ -327,13 +339,26 @@ export default function AdminWorkspacePage() {
             </tbody>
           </table>
 
-          <div className="pt-4 border-t border-[#E8ECF2]">
-            <ScopedTabLogs
-              docTypes="User"
-              title="سجل حركات وتعديلات المستخدمين (Logs)"
-              refreshKey={logRefreshKey}
-            />
-          </div>
+          {inspectedUser && (
+            <div className="pt-4 border-t border-[#E8ECF2] space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">
+                  نشاط حساب المستخدم — {inspectedUser.fullName} ({inspectedUser.email})
+                </span>
+                <button type="button" onClick={() => setInspectedUser(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="User"
+                docId={inspectedUser.id}
+                docCode={inspectedUser.email}
+                docTitle={inspectedUser.fullName}
+                href="/workspace/users"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadSystem}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -387,7 +412,8 @@ export default function AdminWorkspacePage() {
           </div>
           <ScopedTabLogs
             docTypes="CompanySettings"
-            title="سجل تعديلات إعدادات النظام (Logs)"
+            docId="nmu-default"
+            title="سجل تعديلات إعدادات النظام"
             refreshKey={logRefreshKey}
           />
         </div>

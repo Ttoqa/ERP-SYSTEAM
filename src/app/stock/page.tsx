@@ -44,7 +44,7 @@ import {
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { StockEntryWorkspaceTab } from "@/components/stock/StockEntryWorkspaceTab";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
-import { ScopedTabLogs } from "@/components/ScopedTabLogs";
+import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 
 type StockWsId = "buying" | "stock" | "assets";
 
@@ -96,6 +96,13 @@ function StockWorkspacesInner() {
   const [cardData, setCardData] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
   const [logRefreshKey, setLogRefreshKey] = useState(0);
+  const [inspectedDoc, setInspectedDoc] = useState<{
+    docType: string;
+    docId: string;
+    docCode: string;
+    docTitle?: string;
+    amount?: number;
+  } | null>(null);
 
   const [custodyForm, setCustodyForm] = useState({
     fromEmployeeId: "",
@@ -114,6 +121,7 @@ function StockWorkspacesInner() {
     setOpenTabs([]);
     setActiveTabId(null);
     setShowInlineCreate(null);
+    setInspectedDoc(null);
   }, [ws]);
 
   const notify = useCallback((msg: string, tone: "navy" | "success" | "danger" = "success") => {
@@ -412,7 +420,22 @@ function StockWorkspacesInner() {
                   .filter((it: any) => !itemSearch || it.name.includes(itemSearch) || it.itemCode.includes(itemSearch))
                   .map((it: any) => (
                     <tr key={it.id}>
-                      <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">{it.itemCode}</td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInspectedDoc(
+                              inspectedDoc?.docId === it.id
+                                ? null
+                                : { docType: "Item", docId: it.id, docCode: it.itemCode, docTitle: it.name, amount: it.standardRate }
+                            )
+                          }
+                          className="hover:underline"
+                          title="عرض نشاط هذا الصنف"
+                        >
+                          {it.itemCode}
+                        </button>
+                      </td>
                       <td className="py-2.5 px-3 font-bold">{it.name}</td>
                       <td className="py-2.5 px-3">{it.uom}</td>
                       <td className="py-2.5 px-3"><StatusBadge tone={it.itemAttribute === "DURABLE" ? "info" : "warning"}>{ITEM_ATTRIBUTE_LABELS[it.itemAttribute]}</StatusBadge></td>
@@ -424,11 +447,25 @@ function StockWorkspacesInner() {
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes="Item"
-            title="سجل تعديلات وحركات الأصناف (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Item" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط الصنف — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Item"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/stock?ws=stock"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -585,12 +622,6 @@ function StockWorkspacesInner() {
               )}
             </tbody>
           </table>
-
-          <ScopedTabLogs
-            docTypes="Custody Transfer"
-            title="سجل محاضر نقل العُهد (Logs)"
-            refreshKey={logRefreshKey}
-          />
         </div>
       );
     }
@@ -634,7 +665,22 @@ function StockWorkspacesInner() {
               ) : (
                 data.purchaseOrders.map((po: any) => (
                   <tr key={po.id}>
-                    <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{po.code}</td>
+                    <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedDoc(
+                            inspectedDoc?.docId === po.id
+                              ? null
+                              : { docType: "Purchase Order", docId: po.id, docCode: po.code, docTitle: po.supplier?.name, amount: po.totalAmount }
+                          )
+                        }
+                        className="hover:underline"
+                        title="عرض نشاط أمر الشراء"
+                      >
+                        {po.code}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-4 font-bold">{po.supplier?.name}</td>
                     <td className="py-2.5 px-4"><StatusBadge tone="crimson">{PROCUREMENT_METHOD_LABELS[po.procurementMethod] || po.procurementMethod}</StatusBadge></td>
                     <td className="py-2.5 px-4 text-[#6B7787]">{po.costCenter?.name || "—"}</td>
@@ -665,11 +711,25 @@ function StockWorkspacesInner() {
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes="Purchase Order"
-            title="سجل حركات وتعديلات أوامر الشراء (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Purchase Order" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط أمر الشراء — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Purchase Order"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/stock?ws=buying"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -722,7 +782,22 @@ function StockWorkspacesInner() {
               ) : (
                 data.assets.map((a: any) => (
                   <tr key={a.id}>
-                    <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{a.code}</td>
+                    <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedDoc(
+                            inspectedDoc?.docId === a.id
+                              ? null
+                              : { docType: "Asset", docId: a.id, docCode: a.code, docTitle: a.name, amount: a.grossPurchaseAmount }
+                          )
+                        }
+                        className="hover:underline"
+                        title="عرض نشاط هذا الأصل"
+                      >
+                        {a.code}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-4 font-bold">{a.name}<span className="block text-[11px] font-normal text-[#6B7787]">{a.location}</span></td>
                     <td className="py-2.5 px-4">{a.costCenter?.name || "—"}</td>
                     <td className="py-2.5 px-4">{formatEGP(a.grossPurchaseAmount)}</td>
@@ -733,11 +808,25 @@ function StockWorkspacesInner() {
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes="Asset"
-            title="سجل حركات وتعديلات الأصول الثابتة والإهلاك (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Asset" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط الأصل الثابت — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Asset"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/stock?ws=assets"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }

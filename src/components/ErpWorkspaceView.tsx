@@ -744,14 +744,6 @@ export function ErpWorkspaceView({
               </tbody>
             </table>
           </div>
-
-          {!isReport && (
-            <ScopedTabLogs
-              docTypes={activeTab.linkTo}
-              title={`سجل تعديلات وحركات «${activeTab.label}»`}
-              refreshKey={logsRefreshKey}
-            />
-          )}
         </div>
       )}
     </div>

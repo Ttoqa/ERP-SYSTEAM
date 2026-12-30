@@ -312,6 +312,12 @@ function HrWorkspacesInner() {
   const [empDeptFilter, setEmpDeptFilter] = useState("");
   const [statementEmp, setStatementEmp] = useState<any>(null);
   const [activityRefreshKey, setActivityRefreshKey] = useState(0);
+  const [inspectedDoc, setInspectedDoc] = useState<{
+    docType: string;
+    docId: string;
+    docCode: string;
+    docTitle?: string;
+  } | null>(null);
   const [slipPreview, setSlipPreview] = useState<any>(null);
 
   // Attendance Reports filters
@@ -357,6 +363,7 @@ function HrWorkspacesInner() {
     setShowCreate(null);
     setStatementEmp(null);
     setSlipPreview(null);
+    setInspectedDoc(null);
   }, [ws]);
 
   const notify = useCallback((msg: string, tone: "navy" | "success" | "danger" = "success") => {
@@ -845,13 +852,6 @@ function HrWorkspacesInner() {
               </tbody>
             </table>
           </div>
-
-          <ScopedTabLogs
-            docTypes="Employee"
-            title="سجل تعديلات وحركات الموظفين (Logs)"
-            refreshKey={activityRefreshKey}
-            onSelectDocId={openEmployeeById}
-          />
         </div>
       );
     }
@@ -914,7 +914,27 @@ function HrWorkspacesInner() {
                 ) : (
                   data.leaveApplications.map((la: any) => (
                     <tr key={la.id}>
-                      <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{la.code}</td>
+                      <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setInspectedDoc(
+                              inspectedDoc?.docId === la.id
+                                ? null
+                                : {
+                                    docType: "Leave Application",
+                                    docId: la.id,
+                                    docCode: la.code,
+                                    docTitle: `${la.employee?.fullName || ""} — ${la.leaveType?.name || ""}`,
+                                  }
+                            )
+                          }
+                          className="hover:underline"
+                          title="عرض نشاط هذا الطلب"
+                        >
+                          {la.code}
+                        </button>
+                      </td>
                       <td className="py-2.5 px-4 font-bold">{la.employee?.fullName}</td>
                       <td className="py-2.5 px-4">{la.leaveType?.name}</td>
                       <td className="py-2.5 px-4 font-mono">{la.fromDate} ← {la.toDate} ({la.totalDays} يوم)</td>
@@ -934,11 +954,32 @@ function HrWorkspacesInner() {
             </table>
           </div>
 
-          <ScopedTabLogs
-            docTypes={["Leave Application", "Leave Type", "Leave Allocation"]}
-            title="سجل حركات وتعديلات الإجازات (Logs)"
-            refreshKey={activityRefreshKey}
-          />
+          {inspectedDoc?.docType === "Leave Application" && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">
+                  نشاط طلب الإجازة — {inspectedDoc.docCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInspectedDoc(null)}
+                  className="text-[12px] text-[#6B7787] hover:text-[#931A23]"
+                >
+                  إغلاق ✕
+                </button>
+              </div>
+              <DocumentActivityPanel
+                docType="Leave Application"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                href="/hr?ws=leaves"
+                refreshKey={activityRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -987,7 +1028,27 @@ function HrWorkspacesInner() {
               ) : (
                 data.permissions.map((p: any) => (
                   <tr key={p.id}>
-                    <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{p.code}</td>
+                    <td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedDoc(
+                            inspectedDoc?.docId === p.id
+                              ? null
+                              : {
+                                  docType: "Employee Permission",
+                                  docId: p.id,
+                                  docCode: p.code,
+                                  docTitle: `${p.employee?.fullName || ""} — ${p.permissionDate}`,
+                                }
+                          )
+                        }
+                        className="hover:underline"
+                        title="عرض نشاط هذا الإذن"
+                      >
+                        {p.code}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-4 font-bold">{p.employee?.fullName}</td>
                     <td className="py-2.5 px-4">{p.permissionType === "MORNING" ? "صباحي" : "مسائي"} ({p.permissionDate})</td>
                     <td className="py-2.5 px-4 font-mono">{p.fromTime} – {p.toTime}</td>
@@ -1005,11 +1066,32 @@ function HrWorkspacesInner() {
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes={["Employee Permission", "Permission Settings"]}
-            title="سجل حركات واعتمادات أذونات الحضور والانصراف (Logs)"
-            refreshKey={activityRefreshKey}
-          />
+          {inspectedDoc?.docType === "Employee Permission" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">
+                  نشاط الإذن — {inspectedDoc.docCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInspectedDoc(null)}
+                  className="text-[12px] text-[#6B7787] hover:text-[#931A23]"
+                >
+                  إغلاق ✕
+                </button>
+              </div>
+              <DocumentActivityPanel
+                docType="Employee Permission"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                href="/hr?ws=employee-permission"
+                refreshKey={activityRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -1159,12 +1241,6 @@ function HrWorkspacesInner() {
               </tbody>
             </table>
           </div>
-
-          <ScopedTabLogs
-            docTypes={["Payroll Entry", "Salary Slip", "Salary Policy"]}
-            title="سجل حركات مسيّرات الرواتب والسياسات (Logs)"
-            refreshKey={activityRefreshKey}
-          />
         </div>
       );
     }
@@ -1196,15 +1272,29 @@ function HrWorkspacesInner() {
           <table className="w-full text-[12.5px]">
             <thead><tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]"><th className="text-right py-2.5 px-4 font-bold">المرجع</th><th className="text-right py-2.5 px-4 font-bold">الموظف</th><th className="text-right py-2.5 px-4 font-bold">الشهر</th><th className="text-right py-2.5 px-4 font-bold">المطلوب / الفعلي</th></tr></thead>
             <tbody className="divide-y divide-[#E8ECF2]">
-              {data.manualEntries.length === 0 ? <tr><td colSpan={4} className="py-7 text-center text-[#6B7787]">لا توجد إدخالات حضور يدوي حالياً.</td></tr> : data.manualEntries.map((m: any) => (<tr key={m.id}><td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{m.code}</td><td className="py-2.5 px-4 font-bold">{m.employee?.fullName}</td><td className="py-2.5 px-4 font-mono">{m.month}</td><td className="py-2.5 px-4">{m.actualAttendedDays} / {m.requiredWorkingDays} يوم</td></tr>))}
+              {data.manualEntries.length === 0 ? <tr><td colSpan={4} className="py-7 text-center text-[#6B7787]">لا توجد إدخالات حضور يدوي حالياً.</td></tr> : data.manualEntries.map((m: any) => (<tr key={m.id}><td className="py-2.5 px-4 font-mono font-bold text-[#931A23]"><button type="button" onClick={() => setInspectedDoc(inspectedDoc?.docId === m.id ? null : { docType: "Manual Attendance Entry", docId: m.id, docCode: m.code, docTitle: m.employee?.fullName })} className="hover:underline" title="عرض نشاط هذا السجل">{m.code}</button></td><td className="py-2.5 px-4 font-bold">{m.employee?.fullName}</td><td className="py-2.5 px-4 font-mono">{m.month}</td><td className="py-2.5 px-4">{m.actualAttendedDays} / {m.requiredWorkingDays} يوم</td></tr>))}
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes="Manual Attendance Entry"
-            title="سجل إدخالات الحضور اليدوي (Logs)"
-            refreshKey={activityRefreshKey}
-          />
+          {inspectedDoc?.docType === "Manual Attendance Entry" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">
+                  نشاط سجل الحضور اليدوي — {inspectedDoc.docCode}
+                </span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Manual Attendance Entry"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                refreshKey={activityRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -1236,15 +1326,29 @@ function HrWorkspacesInner() {
           <table className="w-full text-[12.5px]">
             <thead><tr className="bg-[#F7F8FA] text-[#0F2239] border-b border-[#E8ECF2]"><th className="text-right py-2.5 px-4 font-bold">الكود</th><th className="text-right py-2.5 px-4 font-bold">الموظف</th><th className="text-right py-2.5 px-4 font-bold">نوع الجزاء</th><th className="text-right py-2.5 px-4 font-bold">المبلغ</th><th className="text-right py-2.5 px-4 font-bold">الحالة</th></tr></thead>
             <tbody className="divide-y divide-[#E8ECF2]">
-              {data.penalties.length === 0 ? <tr><td colSpan={5} className="py-7 text-center text-[#6B7787]">لا توجد جزاءات مسجلة حالياً.</td></tr> : data.penalties.map((pen: any) => (<tr key={pen.id}><td className="py-2.5 px-4 font-mono font-bold text-[#931A23]">{pen.code}</td><td className="py-2.5 px-4 font-bold">{pen.employee?.fullName}</td><td className="py-2.5 px-4">{pen.penaltyType?.name}</td><td className="py-2.5 px-4 font-bold text-[#931A23]">{formatEGP(pen.calculatedAmount)}</td><td className="py-2.5 px-4"><StatusBadge tone={pen.isApplied ? "success" : "warning"}>{pen.isApplied ? "مطبّق" : "قيد التطبيق"}</StatusBadge></td></tr>))}
+              {data.penalties.length === 0 ? <tr><td colSpan={5} className="py-7 text-center text-[#6B7787]">لا توجد جزاءات مسجلة حالياً.</td></tr> : data.penalties.map((pen: any) => (<tr key={pen.id}><td className="py-2.5 px-4 font-mono font-bold text-[#931A23]"><button type="button" onClick={() => setInspectedDoc(inspectedDoc?.docId === pen.id ? null : { docType: "Employee Penalty", docId: pen.id, docCode: pen.code, docTitle: pen.employee?.fullName })} className="hover:underline" title="عرض نشاط هذا الجزاء">{pen.code}</button></td><td className="py-2.5 px-4 font-bold">{pen.employee?.fullName}</td><td className="py-2.5 px-4">{pen.penaltyType?.name}</td><td className="py-2.5 px-4 font-bold text-[#931A23]">{formatEGP(pen.calculatedAmount)}</td><td className="py-2.5 px-4"><StatusBadge tone={pen.isApplied ? "success" : "warning"}>{pen.isApplied ? "مطبّق" : "قيد التطبيق"}</StatusBadge></td></tr>))}
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes={["Employee Penalty", "Penalty Type", "Penalty Settings"]}
-            title="سجل جزاءات الموظفين (Logs)"
-            refreshKey={activityRefreshKey}
-          />
+          {inspectedDoc?.docType === "Employee Penalty" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">
+                  نشاط الجزاء — {inspectedDoc.docCode}
+                </span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Employee Penalty"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                refreshKey={activityRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }

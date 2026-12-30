@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { FieldLabel, PrintHeader, SectionHeader, StatusBadge } from "@/components/UiPrimitives";
 import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
-import { ScopedTabLogs } from "@/components/ScopedTabLogs";
 import {
   formatEGP,
   ITEM_ATTRIBUTE_LABELS,
@@ -3002,12 +3001,6 @@ export function StockEntryWorkspaceTab({
           </tbody>
         </table>
       </div>
-
-      <ScopedTabLogs
-        docTypes="Stock Entry"
-        title="سجل حركات وتعديلات أذون المخازن (Logs)"
-        refreshKey={logRefreshKey}
-      />
     </div>
   );
 }

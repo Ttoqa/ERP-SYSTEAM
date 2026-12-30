@@ -39,7 +39,7 @@ import {
 import { formatEGP, ACCOUNT_ROOT_LABELS, ETA_STATUS_LABELS } from "@/lib/format";
 import { ErpWorkspaceView, type ErpOpenTab } from "@/components/ErpWorkspaceView";
 import { DynamicDocTypeForm } from "@/components/DynamicDocTypeForm";
-import { ScopedTabLogs } from "@/components/ScopedTabLogs";
+import { DocumentActivityPanel } from "@/components/DocumentActivityPanel";
 
 type AccWsId = "accounting" | "payables" | "receivables" | "financial-reports" | "eg-compliance";
 
@@ -94,12 +94,20 @@ function AccountingWorkspacesInner() {
   const [toast, setToast] = useState<{ msg: string; tone: "navy" | "success" | "danger" } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [logRefreshKey, setLogRefreshKey] = useState(0);
+  const [inspectedDoc, setInspectedDoc] = useState<{
+    docType: string;
+    docId: string;
+    docCode: string;
+    docTitle?: string;
+    amount?: number;
+  } | null>(null);
 
   useEffect(() => {
     setOpenTabs([]);
     setActiveTabId(null);
     setShowCreate(null);
     setWhtNotice(null);
+    setInspectedDoc(null);
   }, [ws]);
 
   const notify = useCallback((msg: string, tone: "navy" | "success" | "danger" = "success") => {
@@ -332,12 +340,6 @@ function AccountingWorkspacesInner() {
               </tbody>
             </table>
           </div>
-
-          <ScopedTabLogs
-            docTypes="Account"
-            title="سجل تعديلات وحركات الشجرة المحاسبية (Logs)"
-            refreshKey={logRefreshKey}
-          />
         </div>
       );
     }
@@ -393,17 +395,47 @@ function AccountingWorkspacesInner() {
           ) : (
             data.journalEntries.map((je: any) => (
               <div key={je.id} className="border border-[#E8ECF2] rounded-[8px] p-3 flex justify-between text-[12.5px]">
-                <span className="font-mono font-bold text-[#931A23]">{je.code} ({je.postingDate}) — {je.remarks}</span>
+                <span className="font-mono font-bold text-[#931A23]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectedDoc(
+                        inspectedDoc?.docId === je.id
+                          ? null
+                          : { docType: "Journal Entry", docId: je.id, docCode: je.code, docTitle: je.remarks, amount: je.totalDebit }
+                      )
+                    }
+                    className="hover:underline"
+                    title="عرض نشاط هذا القيد"
+                  >
+                    {je.code}
+                  </button>{" "}
+                  ({je.postingDate}) — {je.remarks}
+                </span>
                 <strong className="text-[#1F7A4D]">{formatEGP(je.totalDebit)}</strong>
               </div>
             ))
           )}
 
-          <ScopedTabLogs
-            docTypes="Journal Entry"
-            title="سجل حركات وتعديلات القيود اليومية (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Journal Entry" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط القيد اليومي — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Journal Entry"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/accounting?ws=accounting"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -439,17 +471,47 @@ function AccountingWorkspacesInner() {
           ) : (
             data.paymentEntries.map((p: any) => (
               <div key={p.id} className="border-b border-[#E8ECF2] py-2.5 flex justify-between text-[12.5px]">
-                <span><strong className="font-mono text-[#931A23]">{p.code}</strong> — {p.partyName || p.remarks}</span>
+                <span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectedDoc(
+                        inspectedDoc?.docId === p.id
+                          ? null
+                          : { docType: "Payment Entry", docId: p.id, docCode: p.code, docTitle: p.partyName || p.remarks, amount: p.amount }
+                      )
+                    }
+                    className="font-mono font-bold text-[#931A23] hover:underline"
+                    title="عرض نشاط هذا السند"
+                  >
+                    {p.code}
+                  </button>{" "}
+                  — {p.partyName || p.remarks}
+                </span>
                 <strong>{formatEGP(p.amount)}</strong>
               </div>
             ))
           )}
 
-          <ScopedTabLogs
-            docTypes="Payment Entry"
-            title="سجل حركات سندات القبض والصرف (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Payment Entry" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط السند — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Payment Entry"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/accounting?ws=accounting"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -506,12 +568,6 @@ function AccountingWorkspacesInner() {
               )}
             </tbody>
           </table>
-
-          <ScopedTabLogs
-            docTypes="Budget"
-            title="سجل تعديلات وحركات الموازنات (Logs)"
-            refreshKey={logRefreshKey}
-          />
         </div>
       );
     }
@@ -579,7 +635,22 @@ function AccountingWorkspacesInner() {
               ) : (
                 data.purchaseInvoices.map((pi: any) => (
                   <tr key={pi.id}>
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">{pi.code}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedDoc(
+                            inspectedDoc?.docId === pi.id
+                              ? null
+                              : { docType: "Purchase Invoice", docId: pi.id, docCode: pi.code, docTitle: pi.supplier?.name, amount: pi.netPayable }
+                          )
+                        }
+                        className="hover:underline"
+                        title="عرض نشاط هذه الفاتورة"
+                      >
+                        {pi.code}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-3 font-bold">{pi.supplier?.name}</td>
                     <td className="py-2.5 px-3">{formatEGP(pi.subtotal)}</td>
                     <td className="py-2.5 px-3 font-bold text-[#931A23]">{formatEGP(pi.withholdingTaxAmount)}</td>
@@ -607,11 +678,25 @@ function AccountingWorkspacesInner() {
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes="Purchase Invoice"
-            title="سجل حركات وتعديلات فواتير المشتريات (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Purchase Invoice" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط فاتورة المشتريات — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Purchase Invoice"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/accounting?ws=payables"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -658,7 +743,22 @@ function AccountingWorkspacesInner() {
               ) : (
                 data.salesInvoices.map((si: any) => (
                   <tr key={si.id}>
-                    <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">{si.code}</td>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#931A23]">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedDoc(
+                            inspectedDoc?.docId === si.id
+                              ? null
+                              : { docType: "Sales Invoice", docId: si.id, docCode: si.code, docTitle: si.customerName, amount: si.totalAmount }
+                          )
+                        }
+                        className="hover:underline"
+                        title="عرض نشاط هذه الفاتورة"
+                      >
+                        {si.code}
+                      </button>
+                    </td>
                     <td className="py-2.5 px-3 font-bold">{si.customerName}</td>
                     <td className="py-2.5 px-3 font-bold">{formatEGP(si.totalAmount)}</td>
                     <td className="py-2.5 px-3"><StatusBadge tone={si.etaStatus === "VALID" ? "success" : si.etaStatus === "REJECTED" ? "danger" : "info"}>{ETA_STATUS_LABELS[si.etaStatus] || si.etaStatus}</StatusBadge></td>
@@ -669,11 +769,25 @@ function AccountingWorkspacesInner() {
             </tbody>
           </table>
 
-          <ScopedTabLogs
-            docTypes="Sales Invoice"
-            title="سجل حركات وتعديلات فواتير المبيعات و ETA (Logs)"
-            refreshKey={logRefreshKey}
-          />
+          {inspectedDoc?.docType === "Sales Invoice" && (
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[12.5px] font-extrabold text-[#0F2239]">نشاط فاتورة المبيعات — {inspectedDoc.docCode}</span>
+                <button type="button" onClick={() => setInspectedDoc(null)} className="text-[12px] text-[#6B7787] hover:text-[#931A23]">إغلاق ✕</button>
+              </div>
+              <DocumentActivityPanel
+                docType="Sales Invoice"
+                docId={inspectedDoc.docId}
+                docCode={inspectedDoc.docCode}
+                docTitle={inspectedDoc.docTitle}
+                amount={inspectedDoc.amount}
+                href="/accounting?ws=receivables"
+                refreshKey={logRefreshKey}
+                onNotify={notify}
+                onStatusChanged={loadData}
+              />
+            </div>
+          )}
         </div>
       );
     }
