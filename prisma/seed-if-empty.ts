@@ -3,15 +3,142 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
+const LEGACY_DEMO_EMAILS = [
+  "admin@nmu.edu.eg",
+  "hr@nmu.edu.eg",
+  "stock@nmu.edu.eg",
+  "accounts@nmu.edu.eg",
+  "readonly@nmu.edu.eg",
+  "staff@nmu.edu.eg",
+];
+
+function isAdminSeedEmployee(emp: { employeeCode: string; fullName: string; email: string | null }): boolean {
+  const hay = `${emp.employeeCode} ${emp.fullName} ${emp.email || ""}`.toLowerCase();
+  return (
+    emp.employeeCode === "HR-EMP-00001" ||
+    emp.employeeCode === "HR-EMP-00002" ||
+    hay.includes("اسراء") ||
+    hay.includes("إسراء") ||
+    hay.includes("esraa") ||
+    hay.includes("تقى") ||
+    hay.includes("تقي") ||
+    hay.includes("toqa")
+  );
+}
+
+function resolveEmployeeLoginEmail(emp: {
+  employeeCode: string;
+  fullName: string;
+  email: string | null;
+  extraFieldsJson: string | null;
+}): string {
+  const direct = (emp.email || "").trim().toLowerCase();
+  if (direct && direct.includes("@")) return direct;
+  if (emp.extraFieldsJson) {
+    try {
+      const parsed = JSON.parse(emp.extraFieldsJson) as Record<string, unknown>;
+      for (const k of ["company_email", "personal_email", "user_id"]) {
+        const v = String(parsed[k] || "").trim().toLowerCase();
+        if (v && v.includes("@") && !LEGACY_DEMO_EMAILS.includes(v)) return v;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  const name = emp.fullName.toLowerCase();
+  if (name.includes("اسراء") || name.includes("إسراء") || name.includes("esraa")) {
+    return "esraa@nmu.edu.eg";
+  }
+  if (name.includes("تقى") || name.includes("تقي") || name.includes("toqa")) {
+    return "toqa@nmu.edu.eg";
+  }
+  return `${emp.employeeCode.toLowerCase()}@nmu.edu.eg`;
+}
+
+async function syncEmployeeAccountsAndCleanDemoUsers() {
+  // 1. Remove the 5 seeded system demo accounts
+  const deleted = await prisma.user.deleteMany({
+    where: { email: { in: LEGACY_DEMO_EMAILS } },
+  });
+  if (deleted.count > 0) {
+    console.log(`Removed ${deleted.count} legacy demo system account(s).`);
+  }
+
+  // 2. Ensure every registered employee has a real login account, and Esraa & Toqa have SUPER_ADMIN
+  const employees = await prisma.employee.findMany({ orderBy: { employeeCode: "asc" } });
+  if (employees.length === 0) return;
+
+  const defaultHash = await bcrypt.hash("NMU@2026", 10);
+  const usedEmails = new Set<string>();
+
+  for (const emp of employees) {
+    let email = resolveEmployeeLoginEmail(emp);
+    if (usedEmails.has(email)) {
+      email = `${emp.employeeCode.toLowerCase()}@nmu.edu.eg`;
+    }
+    usedEmails.add(email);
+
+    const shouldBeAdmin = isAdminSeedEmployee(emp);
+
+    // Sync email onto employee record if it was blank
+    if (!emp.email || !emp.email.trim()) {
+      await prisma.employee.update({
+        where: { id: emp.id },
+        data: { email },
+      });
+    }
+
+    const existingByEmp = await prisma.user.findFirst({
+      where: { OR: [{ employeeId: emp.id }, { email }] },
+    });
+
+    if (existingByEmp) {
+      await prisma.user.update({
+        where: { id: existingByEmp.id },
+        data: {
+          fullName: emp.fullName,
+          email,
+          employeeId: emp.id,
+          departmentId: emp.departmentId,
+          isActive: true,
+          ...(shouldBeAdmin ? { role: "SUPER_ADMIN" } : {}),
+        },
+      });
+      console.log(
+        `Synced employee account: ${emp.fullName} (${emp.employeeCode}) -> ${email} [${shouldBeAdmin ? "SUPER_ADMIN" : existingByEmp.role}]`
+      );
+    } else {
+      const role = shouldBeAdmin ? "SUPER_ADMIN" : "EMPLOYEE";
+      await prisma.user.create({
+        data: {
+          email,
+          fullName: emp.fullName,
+          passwordHash: defaultHash,
+          role,
+          employeeId: emp.id,
+          departmentId: emp.departmentId,
+          isActive: true,
+        },
+      });
+      console.log(`Created employee account: ${emp.fullName} (${emp.employeeCode}) -> ${email} [${role}]`);
+    }
+  }
+}
+
 /**
  * Non-destructive production bootstrapper for Railway / PostgreSQL:
- * Runs ONLY when the database has zero User rows, seeding clean NMU institutional
- * reference masters (zero dummy transactional/fictional data).
+ * Cleans legacy demo system users, syncs real employee accounts (granting SUPER_ADMIN to Esraa & Toqa),
+ * and seeds clean NMU institutional reference masters on a fresh database.
  */
 async function main() {
-  const existingUsers = await prisma.user.count();
-  if (existingUsers > 0) {
-    console.log(`NMU ERP already initialized (${existingUsers} users). Skipping bootstrap seed.`);
+  await syncEmployeeAccountsAndCleanDemoUsers();
+
+  const existingSettings = await prisma.companySettings.findUnique({
+    where: { id: "nmu-default" },
+  });
+  if (existingSettings) {
+    const userCount = await prisma.user.count();
+    console.log(`NMU ERP already initialized (${userCount} real user account(s)). Skipping bootstrap seed.`);
     return;
   }
 
@@ -56,22 +183,7 @@ async function main() {
     create: { name: "2026-2027", startDate: "2026-07-01", endDate: "2027-06-30", isCurrent: true },
   });
 
-  // 3. System Role Accounts
-  const defaultHash = await bcrypt.hash("NMU@2026", 10);
-  const systemUsers = [
-    { email: "admin@nmu.edu.eg", fullName: "مدير النظام — NMU", role: "SUPER_ADMIN" },
-    { email: "hr@nmu.edu.eg", fullName: "إدارة الموارد البشرية (HR)", role: "HR_MANAGER" },
-    { email: "stock@nmu.edu.eg", fullName: "إدارة المخازن والمشتريات", role: "STOCK_MANAGER" },
-    { email: "accounts@nmu.edu.eg", fullName: "الإدارة المالية والحسابات", role: "ACCOUNTANT" },
-    { email: "readonly@nmu.edu.eg", fullName: "حساب استعراض ومراجعة (Read-Only)", role: "READ_ONLY" },
-  ];
-  for (const u of systemUsers) {
-    await prisma.user.upsert({
-      where: { email: u.email },
-      update: {},
-      create: { email: u.email, fullName: u.fullName, role: u.role, passwordHash: defaultHash, isActive: true },
-    });
-  }
+  // 3. No seeded demo role accounts — accounts are created from real Employees in HR.
 
   // 4. Cost Centers (13 NMU Cost Centers)
   const rootCC = await prisma.costCenter.upsert({

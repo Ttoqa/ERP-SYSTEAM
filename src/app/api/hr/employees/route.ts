@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSession } from "@/lib/auth";
+import { getSession, hashPassword } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import type { FieldAuditEntry } from "@/lib/doctypeSchemaTypes";
 import {
@@ -274,6 +274,33 @@ export async function POST(req: Request) {
           usedDays: 0,
         },
       });
+    }
+
+    // Auto-create a linked User login account for this employee
+    const empLoginEmail =
+      (employee.email && employee.email.includes("@") ? employee.email.trim().toLowerCase() : "") ||
+      `${employee.employeeCode.toLowerCase()}@nmu.edu.eg`;
+    const existingUser = await prisma.user.findUnique({ where: { email: empLoginEmail } });
+    if (!existingUser) {
+      const passwordHash = await hashPassword("NMU@2026");
+      await prisma.user.create({
+        data: {
+          email: empLoginEmail,
+          fullName: employee.fullName,
+          passwordHash,
+          role: "EMPLOYEE",
+          employeeId: employee.id,
+          departmentId: employee.departmentId,
+          isActive: true,
+        },
+      });
+      if (!employee.email) {
+        await prisma.employee.update({
+          where: { id: employee.id },
+          data: { email: empLoginEmail },
+        });
+        employee.email = empLoginEmail;
+      }
     }
 
     await logAudit({
@@ -609,6 +636,32 @@ export async function PATCH(req: Request) {
       data: updateData,
       include: { department: true, grade: true, shift: true, costCenter: true },
     });
+
+    // Keep linked User account synced when employee name / email / department changes
+    const linkedUser = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { employeeId: employee.id },
+          ...(existing.email ? [{ email: existing.email.toLowerCase() }] : []),
+        ],
+      },
+    });
+    if (linkedUser) {
+      const nextEmail = employee.email?.trim().toLowerCase();
+      const emailTaken =
+        nextEmail && nextEmail !== linkedUser.email
+          ? await prisma.user.findUnique({ where: { email: nextEmail } })
+          : null;
+      await prisma.user.update({
+        where: { id: linkedUser.id },
+        data: {
+          fullName: employee.fullName,
+          employeeId: employee.id,
+          departmentId: employee.departmentId,
+          ...(!emailTaken && nextEmail && nextEmail.includes("@") ? { email: nextEmail } : {}),
+        },
+      });
+    }
 
     // Build detailed human-readable field diff for AuditLog & per-field last editor map
     const fieldLabels = getEmployeeFieldLabels();

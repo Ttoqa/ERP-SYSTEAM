@@ -31,7 +31,24 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    let user = await prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      // Allow signing in by employee code (e.g. HR-EMP-00001) as well
+      const rawCode = String(body.email || "").trim().toUpperCase();
+      const empByCode = await prisma.employee.findFirst({
+        where: { employeeCode: rawCode },
+      });
+      if (empByCode) {
+        user = await prisma.user.findFirst({
+          where: {
+            OR: [
+              { employeeId: empByCode.id },
+              ...(empByCode.email ? [{ email: empByCode.email.toLowerCase() }] : []),
+            ],
+          },
+        });
+      }
+    }
     if (!user || !user.isActive) {
       recordFailedLogin(rateKey);
       return NextResponse.json(

@@ -279,14 +279,11 @@ async function resolveLinkOptions(targets: string[]): Promise<Record<string, Lin
             break;
           }
           case "User": {
-            const [emps, users] = await Promise.all([
-              prisma.employee.findMany({
-                include: { department: true },
-                orderBy: { employeeCode: "asc" },
-              }),
-              prisma.user.findMany({ orderBy: { fullName: "asc" } }),
-            ]);
-            const empOpts: LinkOption[] = emps.map((e) => ({
+            const emps = await prisma.employee.findMany({
+              include: { department: true },
+              orderBy: { employeeCode: "asc" },
+            });
+            result[target] = emps.map((e) => ({
               value: formatEmployeeApproverKey(e),
               label: `${e.fullName} (${e.employeeCode}${e.designation ? ` • ${e.designation}` : ""}${e.department?.name ? ` — ${e.department.name}` : ""})`,
               id: e.id,
@@ -298,13 +295,6 @@ async function resolveLinkOptions(targets: string[]): Promise<Record<string, Lin
                 email: e.email || "",
               },
             }));
-            const userOpts: LinkOption[] = users.map((u) => ({
-              value: u.email,
-              label: `${u.fullName} (${u.email} — حساب نظام)`,
-              id: u.id,
-              meta: { isUser: true, email: u.email, fullName: u.fullName },
-            }));
-            result[target] = [...empOpts, ...userOpts];
             break;
           }
           case "Purchase Order": {

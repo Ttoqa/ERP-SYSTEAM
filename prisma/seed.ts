@@ -1,5 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -103,32 +102,21 @@ async function main() {
     },
   });
 
-  // 3. System Role Accounts (No fictional personal names)
-  const defaultHash = await bcrypt.hash("NMU@2026", 10);
-  const systemUsers = [
-    { email: "admin@nmu.edu.eg", fullName: "مدير النظام — NMU", role: "SUPER_ADMIN" },
-    { email: "hr@nmu.edu.eg", fullName: "إدارة الموارد البشرية (HR)", role: "HR_MANAGER" },
-    { email: "stock@nmu.edu.eg", fullName: "إدارة المخازن والمشتريات", role: "STOCK_MANAGER" },
-    { email: "accounts@nmu.edu.eg", fullName: "الإدارة المالية والحسابات", role: "ACCOUNTANT" },
-    { email: "readonly@nmu.edu.eg", fullName: "حساب استعراض ومراجعة (Read-Only)", role: "READ_ONLY" },
-  ];
-
-  // Remove old staff demo user if present
-  await prisma.user.deleteMany({ where: { email: "staff@nmu.edu.eg" } });
-
-  for (const u of systemUsers) {
-    await prisma.user.upsert({
-      where: { email: u.email },
-      update: { fullName: u.fullName, role: u.role },
-      create: {
-        email: u.email,
-        fullName: u.fullName,
-        role: u.role,
-        passwordHash: defaultHash,
-        isActive: true,
+  // 3. Remove legacy demo system accounts (real accounts are created from HR Employees)
+  await prisma.user.deleteMany({
+    where: {
+      email: {
+        in: [
+          "admin@nmu.edu.eg",
+          "hr@nmu.edu.eg",
+          "stock@nmu.edu.eg",
+          "accounts@nmu.edu.eg",
+          "readonly@nmu.edu.eg",
+          "staff@nmu.edu.eg",
+        ],
       },
-    });
-  }
+    },
+  });
 
   // 4. Cost Centers — Exact 13 NMU Cost Centers
   const rootCC = await prisma.costCenter.upsert({

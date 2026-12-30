@@ -1,54 +1,41 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, LogIn, ShieldCheck, UserCheck } from "lucide-react";
 import { NmuShell } from "@/components/NmuShell";
 import { PageBanner } from "@/components/PageBanner";
+import { ROLE_LABELS, type UserRole } from "@/lib/format";
 
-const ROLE_PRESETS = [
-  {
-    key: "ADMIN",
-    label: "الإدارة العليا (Admin)",
-    email: "admin@nmu.edu.eg",
-    target: "/",
-  },
-  {
-    key: "HR",
-    label: "الموارد البشرية (HR)",
-    email: "hr@nmu.edu.eg",
-    target: "/hr",
-  },
-  {
-    key: "STOCK",
-    label: "المخازن (Stock)",
-    email: "stock@nmu.edu.eg",
-    target: "/stock",
-  },
-  {
-    key: "ACC",
-    label: "الحسابات (Finance)",
-    email: "accounts@nmu.edu.eg",
-    target: "/accounting",
-  },
-];
+interface AccountOption {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  employeeId?: string | null;
+}
 
 export default function LoginPage() {
   const router = useRouter();
-  const [selectedPreset, setSelectedPreset] = useState("ADMIN");
-  const [email, setEmail] = useState("admin@nmu.edu.eg");
+  const [accounts, setAccounts] = useState<AccountOption[]>([]);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("NMU@2026");
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function selectRole(presetKey: string) {
-    const found = ROLE_PRESETS.find((r) => r.key === presetKey);
-    if (!found) return;
-    setSelectedPreset(presetKey);
-    setEmail(found.email);
-    setError(null);
-  }
+  useEffect(() => {
+    fetch("/api/auth/accounts")
+      .then((r) => (r.ok ? r.json() : { accounts: [] }))
+      .then((data) => {
+        const list: AccountOption[] = data.accounts || [];
+        setAccounts(list);
+        if (list.length > 0) {
+          setEmail((prev) => prev || list[0].email);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,8 +53,7 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
-      const preset = ROLE_PRESETS.find((r) => r.email === email);
-      router.push(preset?.target || "/");
+      router.push("/");
       router.refresh();
     } catch {
       setError("تعذر الاتصال بالخادم");
@@ -80,52 +66,64 @@ export default function LoginPage() {
       <PageBanner
         breadcrumb="تسجيل الدخول"
         title="تسجيل الدخول لمنظومة NMU ERP"
-        subtitle="الدخول بصلاحيات الأدوار لإدارة الموارد البشرية والمخازن والحسابات"
+        subtitle="الدخول بحسابات الموظفين المسجلين وصلاحياتهم داخل المنظومة"
       />
 
       <section className="max-w-[920px] mx-auto px-6 py-10">
-        {/* Exact Split-Card Login matching 192.168.1.20 Screenshot 3 */}
         <div className="bg-white border border-[#E8ECF2] rounded-[10px] shadow-split-card overflow-hidden grid grid-cols-1 md:grid-cols-12">
           {/* Right Panel: Form */}
           <div className="md:col-span-7 p-7 sm:p-9 flex flex-col justify-center">
-            <h2 className="text-[20px] font-extrabold text-[#0F2239]">بيانات الدخول الجامعية</h2>
+            <h2 className="text-[20px] font-extrabold text-[#0F2239]">بيانات الدخول</h2>
             <p className="text-[12px] text-[#6B7787] mt-1">
-              اختر القطاع الوظيفي أو أدخل بريدك الجامعي للدخول المباشر
+              اختاري حساب الموظف المسجل أو أدخلي البريد الإلكتروني / كود الموظف
             </p>
 
-            {/* Segmented Role Switcher (#F2F4F8 track + #FFFFFF active pill) */}
-            <div className="mt-5 p-1 bg-[#F2F4F8] rounded-[8px] grid grid-cols-2 sm:grid-cols-4 gap-1">
-              {ROLE_PRESETS.map((r) => {
-                const active = selectedPreset === r.key;
-                return (
-                  <button
-                    key={r.key}
-                    type="button"
-                    onClick={() => selectRole(r.key)}
-                    className={`py-2 px-2 rounded-[6px] text-[11px] font-bold transition-all ${
-                      active
-                        ? "bg-white text-[#0F2239] shadow-segmented-pill"
-                        : "text-[#6B7787] hover:text-[#0F2239]"
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Dynamic Real Employee Accounts Switcher */}
+            {accounts.length > 0 && (
+              <div className="mt-5 p-1.5 bg-[#F2F4F8] rounded-[8px] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {accounts.map((acc) => {
+                  const active = email.trim().toLowerCase() === acc.email.toLowerCase();
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => {
+                        setEmail(acc.email);
+                        setError(null);
+                      }}
+                      className={`p-2.5 rounded-[6px] text-right transition-all flex items-center gap-2 ${
+                        active
+                          ? "bg-white text-[#0F2239] shadow-segmented-pill border border-[#931A23]/30"
+                          : "text-[#475569] hover:text-[#0F2239] hover:bg-white/60"
+                      }`}
+                    >
+                      <UserCheck
+                        className={`w-4 h-4 shrink-0 ${active ? "text-[#931A23]" : "text-[#6B7787]"}`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[12px] font-extrabold truncate">{acc.fullName}</p>
+                        <p className="text-[10.5px] text-[#6B7787] truncate">
+                          {ROLE_LABELS[acc.role as UserRole] || acc.role}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="block text-[12px] font-semibold text-[#0F2239] mb-1.5">
-                  البريد الجامعي
+                  البريد الإلكتروني أو كود الموظف
                 </label>
                 <input
-                  type="email"
+                  type="text"
                   dir="ltr"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="nmu-input text-left"
-                  placeholder="name@nmu.edu.eg"
+                  placeholder="esraa@nmu.edu.eg"
                   required
                 />
               </div>
@@ -174,24 +172,9 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Quick Read-Only Account Hint */}
-            <div className="mt-6 p-3.5 rounded-[8px] bg-[#F8FAFC] border border-[#E8ECF2] text-[11.5px] text-[#3E4A59]">
-              <div className="flex items-center gap-1.5 font-bold text-[#0F2239] mb-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#1F7A4D]" />
-                <span>حسابات النظام الأساسية (كلمة المرور الافتراضية: NMU@2026)</span>
-              </div>
-              <div className="flex flex-wrap gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail("readonly@nmu.edu.eg");
-                    setSelectedPreset("");
-                  }}
-                  className="px-2.5 py-1 rounded-[5px] bg-white border border-[#DCE2EB] hover:border-[#931A23] text-[11px] font-semibold"
-                >
-                  استعراض فقط: readonly@nmu.edu.eg
-                </button>
-              </div>
+            <div className="mt-5 p-3 rounded-[8px] bg-[#F8FAFC] border border-[#E8ECF2] text-[11.5px] text-[#3E4A59] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#1F7A4D] shrink-0" />
+              <span>كلمة المرور الافتراضية لحسابات الموظفين المسجلين: <strong dir="ltr" className="font-mono text-[#0F2239]">NMU@2026</strong></span>
             </div>
           </div>
 
