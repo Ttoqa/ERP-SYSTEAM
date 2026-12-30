@@ -24,7 +24,7 @@ export async function GET(req: Request) {
         prisma.auditLog.findMany({
           where: { docType, docId },
           orderBy: { createdAt: "desc" },
-          take: 50,
+          take: 150,
         }),
         prisma.approvalRequest.findMany({
           where: { docType, docId },

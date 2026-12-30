@@ -3,10 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
-  Clock,
   Download,
   FileText,
-  History,
   Paperclip,
   Send,
   ShieldCheck,
@@ -16,7 +14,7 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "@/components/UiPrimitives";
 import { ROLE_LABELS, type UserRole } from "@/lib/format";
-import { AUDIT_ACTION_LABELS } from "@/lib/auditMeta";
+import { ActivityTimeline } from "@/components/ActivityTimeline";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -31,8 +29,6 @@ interface DocumentActivityPanelProps {
   onNotify?: (msg: string, tone?: "navy" | "success" | "danger") => void;
   onStatusChanged?: () => void;
 }
-
-const ACTION_LABELS = AUDIT_ACTION_LABELS;
 
 export function DocumentActivityPanel({
   docType,
@@ -166,8 +162,9 @@ export function DocumentActivityPanel({
   const activeApproval = approvals[0] || null;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 print:hidden">
-      {/* 1. Approval Workflow Card */}
+    <div className="space-y-4 print:hidden">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* 1. Approval Workflow Card */}
       <div className="nmu-card p-4 space-y-3 bg-white">
         <div className="flex items-center justify-between border-b border-[#E8ECF2] pb-2">
           <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#0F2239]">
@@ -321,42 +318,25 @@ export function DocumentActivityPanel({
         )}
       </div>
 
-      {/* 3. Audit Trail Timeline Card */}
-      <div className="nmu-card p-4 space-y-3 bg-white">
-        <div className="flex items-center justify-between border-b border-[#E8ECF2] pb-2">
-          <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#0F2239]">
-            <History className="w-4 h-4 text-[#0F2239]" />
-            <span>سجل التدقيق (Audit Trail)</span>
+      </div>
+
+      {/* 3. Full-Width Frappe-style "نشاط" Activity Timeline */}
+      <div className="rounded-[10px] border border-[#E8ECF2] bg-white px-5 py-4 sm:px-6 sm:py-5">
+        <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F1F5F9]">
+          <div className="flex items-center gap-2">
+            <h3 className="text-[16px] font-extrabold text-[#1F272E]">نشاط</h3>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#F3F4F6] text-[#52525B]">
+              {audits.length}
+            </span>
           </div>
-          <span className="text-[11px] font-mono text-[#6B7787]">{audits.length}</span>
         </div>
 
-        {audits.length === 0 ? (
-          <p className="text-[12px] text-[#6B7787]">سيتم تسجيل كل تعديل واعتماد ومرفق تلقائياً هنا.</p>
-        ) : (
-          <ul className="space-y-2 max-h-[260px] overflow-y-auto">
-            {audits.map((a) => (
-              <li key={a.id} className="text-[11.5px] border-r-2 border-[#931A23]/50 pr-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#0F2239]">
-                    {ACTION_LABELS[a.action] || a.action}
-                  </span>
-                  <span className="text-[10px] font-mono text-[#6B7787] inline-flex items-center gap-0.5 shrink-0">
-                    <Clock className="w-2.5 h-2.5" />
-                    {new Date(a.createdAt).toLocaleString("ar-EG", {
-                      month: "short",
-                      day: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </span>
-                </div>
-                <p className="text-[#556171] whitespace-pre-line leading-relaxed">{a.details || "—"}</p>
-                <p className="text-[10px] text-[#94A0B0]">بواسطة: {a.actorName}</p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ActivityTimeline
+          entries={audits}
+          scopedToDoc
+          loading={loading}
+          emptyMessage="سيتم تسجيل كل تعديل ومرفق واعتماد على هذا المستند تلقائياً هنا."
+        />
       </div>
     </div>
   );

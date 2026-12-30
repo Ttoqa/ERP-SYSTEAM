@@ -968,7 +968,7 @@ export function DynamicDocTypeForm({
                 }`}
               >
                 <History className="w-3.5 h-3.5" />
-                <span>سجل التعديلات (Logs)</span>
+                <span>نشاط (Logs)</span>
               </button>
             )}
           </div>
