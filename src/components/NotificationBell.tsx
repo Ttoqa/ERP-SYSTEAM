@@ -77,19 +77,19 @@ export function NotificationBell() {
           if (next) loadFeed();
         }}
         title="الإشعارات وطلبات الاعتماد"
-        className="relative p-2 rounded-[6px] border border-[#DCE2EB] text-[#0F2239] hover:border-[#931A23]/50 hover:text-[#931A23] transition-colors bg-[#F7F8FA]"
+        className="relative p-2.5 rounded-[10px] border border-[#DDE3EC] text-[#0B192C] hover:border-[#931A23]/45 hover:text-[#931A23] hover:bg-[#FFF5F6] transition-colors bg-[#F8FAFC]"
       >
         <Bell className="w-4 h-4" />
         {totalBadge > 0 && (
-          <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#931A23] text-white text-[10px] font-extrabold flex items-center justify-center shadow">
+          <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#931A23] text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm ring-2 ring-white">
             {totalBadge > 99 ? "99+" : totalBadge}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-2 w-[340px] sm:w-[390px] bg-white border border-[#DCE2EB] rounded-[10px] shadow-xl z-50 overflow-hidden">
-          <div className="bg-[#0F2239] text-white px-3.5 py-2.5 flex items-center justify-between">
+        <div className="absolute left-0 mt-2 w-[340px] sm:w-[390px] bg-white border border-[#E6EAF1] rounded-[14px] shadow-[0_16px_40px_rgba(11,25,44,0.16)] z-50 overflow-hidden">
+          <div className="bg-[#0B192C] text-white px-4 py-3 flex items-center justify-between">
             <span className="text-[12.5px] font-extrabold">مركز الاعتمادات والإشعارات</span>
             {unreadCount > 0 && (
               <button
@@ -103,14 +103,14 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 border-b border-[#E8ECF2] bg-[#FAFBFD] text-[12px] font-bold">
+          <div className="grid grid-cols-2 border-b border-[#E6EAF1] bg-[#F8FAFC] text-[12px] font-bold">
             <button
               type="button"
               onClick={() => setTab("approvals")}
-              className={`py-2 text-center border-b-2 ${
+              className={`py-2.5 text-center border-b-2 transition-colors ${
                 tab === "approvals"
                   ? "border-[#931A23] text-[#931A23] bg-white"
-                  : "border-transparent text-[#6B7787]"
+                  : "border-transparent text-[#64748B] hover:text-[#0B192C]"
               }`}
             >
               طلبات الاعتماد ({pendingApprovals.length})
@@ -118,10 +118,10 @@ export function NotificationBell() {
             <button
               type="button"
               onClick={() => setTab("notifications")}
-              className={`py-2 text-center border-b-2 ${
+              className={`py-2.5 text-center border-b-2 transition-colors ${
                 tab === "notifications"
                   ? "border-[#931A23] text-[#931A23] bg-white"
-                  : "border-transparent text-[#6B7787]"
+                  : "border-transparent text-[#64748B] hover:text-[#0B192C]"
               }`}
             >
               الإشعارات ({unreadCount})
@@ -131,17 +131,17 @@ export function NotificationBell() {
           <div className="max-h-[340px] overflow-y-auto divide-y divide-[#EEF2F6]">
             {tab === "approvals" ? (
               pendingApprovals.length === 0 ? (
-                <div className="p-6 text-center text-[12px] text-[#6B7787]">
+                <div className="p-6 text-center text-[12px] text-[#64748B]">
                   <ShieldAlert className="w-6 h-6 mx-auto mb-1.5 text-[#CBD5E1]" />
                   لا توجد طلبات اعتماد معلّقة حالياً.
                 </div>
               ) : (
                 pendingApprovals.map((ap) => (
-                  <div key={ap.id} className="p-3 space-y-2 hover:bg-[#FAFBFD]">
+                  <div key={ap.id} className="p-3.5 space-y-2 hover:bg-[#F8FAFC]">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-[12px] font-extrabold text-[#0F2239]">{ap.title}</p>
-                        <p className="text-[11px] text-[#6B7787]">
+                        <p className="text-[12px] font-extrabold text-[#0B192C]">{ap.title}</p>
+                        <p className="text-[11px] text-[#64748B] mt-0.5">
                           <span className="font-mono text-[#931A23]">{ap.docCode}</span> • المرحلة{" "}
                           {ap.currentStep}/{ap.totalSteps} • بواسطة {ap.requestedBy}
                         </p>
@@ -152,7 +152,7 @@ export function NotificationBell() {
                         type="button"
                         disabled={busyId === ap.id}
                         onClick={() => handleQuickDecision(ap.id, "APPROVE")}
-                        className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded bg-[#1F7A4D] text-white text-[11px] font-bold"
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-[8px] bg-[#1F7A4D] hover:bg-[#18633E] text-white text-[11px] font-bold transition-colors"
                       >
                         <CheckCircle2 className="w-3 h-3" />
                         <span>اعتماد</span>
@@ -161,7 +161,7 @@ export function NotificationBell() {
                         type="button"
                         disabled={busyId === ap.id}
                         onClick={() => handleQuickDecision(ap.id, "REJECT")}
-                        className="flex-1 inline-flex items-center justify-center gap-1 py-1 rounded bg-[#FEF2F2] text-[#931A23] border border-[#931A23]/25 text-[11px] font-bold"
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-[8px] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#931A23] border border-[#931A23]/25 text-[11px] font-bold transition-colors"
                       >
                         <XCircle className="w-3 h-3" />
                         <span>رفض</span>
@@ -171,17 +171,17 @@ export function NotificationBell() {
                 ))
               )
             ) : notifications.length === 0 ? (
-              <div className="p-6 text-center text-[12px] text-[#6B7787]">
+              <div className="p-6 text-center text-[12px] text-[#64748B]">
                 لا توجد إشعارات جديدة حالياً.
               </div>
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
-                  className={`p-3 space-y-1 ${n.isRead ? "bg-white" : "bg-[#FFF9FA]"}`}
+                  className={`p-3.5 space-y-1 ${n.isRead ? "bg-white" : "bg-[#FFF9FA]"}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[12px] font-bold text-[#0F2239]">{n.title}</p>
+                    <p className="text-[12px] font-bold text-[#0B192C]">{n.title}</p>
                     {!n.isRead && <span className="w-2 h-2 rounded-full bg-[#931A23] shrink-0" />}
                   </div>
                   <p className="text-[11.5px] text-[#556171]">{n.message}</p>

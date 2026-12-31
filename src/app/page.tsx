@@ -144,183 +144,191 @@ export default async function HomePage() {
     <NmuShell
       showSidebar
       banner={
-        /* 1. Full-Bleed NMU Campus Hero matching 192.168.1.20 */
-        <section
-          className="relative overflow-hidden"
-          style={{
-            backgroundImage: `linear-gradient(90deg, rgba(11, 27, 46, 0.92) 0%, rgba(15, 34, 57, 0.76) 52%, rgba(11, 25, 43, 0.84) 100%), url('/images/nmu-campus-hero.jpg')`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }}
-        >
-          <div className="max-w-[1360px] mx-auto px-6 py-10 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 text-right">
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-[#931A23] text-white text-[11px] font-bold tracking-[0.2px]">
-                الخدمات الإلكترونية والإدارية • NMU ERP
-              </span>
+        /* 1. Executive Navy & Crimson Campus Hero Card (Design 01) */
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 pt-5">
+          <section
+            className="relative overflow-hidden rounded-[16px] border border-[#0B192C]/15 shadow-[0_10px_30px_rgba(11,25,44,0.14)]"
+            style={{
+              backgroundImage: `linear-gradient(125deg, rgba(11, 25, 44, 0.94) 0%, rgba(15, 34, 57, 0.85) 54%, rgba(122, 20, 28, 0.84) 128%), url('/images/nmu-campus-hero.jpg')`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+            }}
+          >
+            <div className="px-6 sm:px-8 py-8 lg:py-9 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+              <div className="lg:col-span-7 text-right">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#931A23] text-white text-[11px] font-bold tracking-[0.2px] border border-white/15 shadow-sm">
+                  الخدمات الإلكترونية والإدارية • NMU ERP
+                </span>
 
-              <h1 className="text-[28px] sm:text-[34px] font-extrabold text-white leading-[1.35] mt-4">
-                منظومة تخطيط موارد
-                <br />
-                جامعة المنصورة الجديدة
-              </h1>
+                <h1 className="text-[26px] sm:text-[32px] font-extrabold text-white leading-[1.35] mt-3.5">
+                  منظومة تخطيط موارد
+                  <br />
+                  جامعة المنصورة الجديدة
+                </h1>
 
-              <p className="text-[14.5px] font-medium text-[#DCE4EF] mt-3">
-                جامعة المنصورة الجديدة — New Mansoura University
-              </p>
+                <p className="text-[14px] font-semibold text-[#E2E8F0] mt-2.5">
+                  جامعة المنصورة الجديدة — New Mansoura University
+                </p>
 
-              <p className="text-[13px] text-[#D2DCE8] mt-3 leading-relaxed max-w-xl">
-                بنفس تقسيمة الأقسام الـ 26 في نظام الجامعة (المحاسبة، EG Compliance، المشتريات، المخازن،
-                الأصول، الموارد البشرية، دفع الرواتب، الجودة، الدعم، المستخدمين، الأدوات، وبناء البرمجيات)
-              </p>
+                <p className="text-[12.5px] text-[#CBD5E1] mt-2.5 leading-relaxed max-w-xl">
+                  بنفس تقسيمة الأقسام الـ 26 في نظام الجامعة (المحاسبة، EG Compliance، المشتريات، المخازن،
+                  الأصول، الموارد البشرية، دفع الرواتب، الجودة، الدعم، المستخدمين، الأدوات، وبناء البرمجيات)
+                </p>
 
-              <div className="flex flex-wrap items-center gap-3 mt-6">
-                <Link href="/hr?ws=shift-attendance" className="nmu-btn-primary">
-                  <span>الحضور والانصراف والموارد البشرية</span>
-                  <ArrowLeft className="w-4 h-4" />
-                </Link>
-                <Link
-                  href="/accounting?ws=accounting"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[6px] border border-white/30 bg-white/10 text-white text-[12.5px] font-semibold hover:bg-white/20 transition-colors"
-                >
-                  <Landmark className="w-4 h-4" />
-                  <span>المحاسبة والضرائب</span>
-                </Link>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5">
-              <div className="bg-white rounded-[10px] border border-[#E8ECF2] shadow-hero-portal overflow-hidden">
-                <div className="px-5 py-4 border-b border-[#E8ECF2] flex items-center justify-between">
-                  <h2 className="text-[16px] font-extrabold text-[#0F2239]">بوابات الدخول</h2>
-                  <span className="text-[11px] font-bold text-[#931A23] bg-[#FFF5F6] px-2.5 py-0.5 rounded-[5px] border border-[#931A23]/25">
-                    26 قسمًا مطابقًا
-                  </span>
-                </div>
-
-                <div className="divide-y divide-[#E8ECF2]">
-                  {portals.map((portal) => {
-                    const Icon = portal.icon;
-                    return (
-                      <Link
-                        key={portal.href}
-                        href={portal.href}
-                        style={{ ["--row-accent" as string]: portal.accent }}
-                        className="nmu-portal-row flex items-center justify-between gap-3.5 px-5 py-4"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <div
-                            className="nmu-portal-icon w-[42px] h-[42px] rounded-[8px] bg-[#F3F5F8] flex items-center justify-center shrink-0 transition-colors"
-                            style={{ color: portal.accent }}
-                          >
-                            <Icon className="w-[21px] h-[21px]" strokeWidth={1.9} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[13.5px] font-bold text-[#0F2239] truncate">
-                              {portal.title}
-                            </p>
-                            <p className="text-[11.5px] text-[#6B7787] truncate mt-0.5">
-                              {portal.subtitle}
-                            </p>
-                          </div>
-                        </div>
-                        <ChevronLeft className="nmu-portal-chevron w-4 h-4 text-[#9AA5B4] shrink-0 transition-colors" />
-                      </Link>
-                    );
-                  })}
-                </div>
-
-                <div className="px-5 py-3 bg-[#F7F8FA] border-t border-[#E8ECF2] flex items-center justify-between text-[11px] text-[#6B7787]">
-                  <span>للدعم الفني والاستفسارات: info@nmu.edu.eg</span>
-                  <Link href="/login" className="text-[#931A23] font-bold hover:underline">
-                    تسجيل الدخول
+                <div className="flex flex-wrap items-center gap-3 mt-5">
+                  <Link href="/hr?ws=shift-attendance" className="nmu-btn-primary">
+                    <span>الحضور والانصراف والموارد البشرية</span>
+                    <ArrowLeft className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    href="/accounting?ws=accounting"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] border border-white/25 bg-white/10 backdrop-blur-sm text-white text-[12.5px] font-bold hover:bg-white/20 transition-colors"
+                  >
+                    <Landmark className="w-4 h-4" />
+                    <span>المحاسبة والضرائب</span>
                   </Link>
                 </div>
               </div>
+
+              <div className="lg:col-span-5">
+                <div className="bg-white rounded-[14px] border border-[#E6EAF1] shadow-hero-portal overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-[#E6EAF1] flex items-center justify-between bg-[#F8FAFC]">
+                    <h2 className="text-[15.5px] font-extrabold text-[#0B192C]">بوابات الدخول</h2>
+                    <span className="text-[11px] font-extrabold text-[#931A23] bg-[#FFF5F6] px-2.5 py-0.5 rounded-full border border-[#931A23]/25">
+                      26 قسمًا مطابقًا
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-[#EEF2F6]">
+                    {portals.map((portal) => {
+                      const Icon = portal.icon;
+                      return (
+                        <Link
+                          key={portal.href}
+                          href={portal.href}
+                          style={{ ["--row-accent" as string]: portal.accent }}
+                          className="nmu-portal-row flex items-center justify-between gap-3.5 px-5 py-3.5"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div
+                              className="nmu-portal-icon w-[40px] h-[40px] rounded-[10px] bg-[#F4F6FA] flex items-center justify-center shrink-0 transition-colors"
+                              style={{ color: portal.accent }}
+                            >
+                              <Icon className="w-[20px] h-[20px]" strokeWidth={1.9} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[13px] font-bold text-[#0B192C] truncate">
+                                {portal.title}
+                              </p>
+                              <p className="text-[11px] text-[#64748B] truncate mt-0.5">
+                                {portal.subtitle}
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronLeft className="nmu-portal-chevron w-4 h-4 text-[#94A3B8] shrink-0 transition-colors" />
+                        </Link>
+                      );
+                    })}
+                  </div>
+
+                  <div className="px-5 py-2.5 bg-[#F8FAFC] border-t border-[#E6EAF1] flex items-center justify-between text-[11px] text-[#64748B]">
+                    <span>للدعم الفني والاستفسارات: info@nmu.edu.eg</span>
+                    <Link href="/login" className="text-[#931A23] font-bold hover:underline">
+                      تسجيل الدخول
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       }
     >
-      {/* 2. Live Executive KPI Strip + Directory (alongside the right-hand Side Index!) */}
+      {/* 2. Live Executive KPI Strip + Directory (Design 01) */}
       <section className="space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="bg-white border border-[#E8ECF2] rounded-[8px] p-4 flex items-start justify-between">
-            <div>
-              <p className="text-[12px] font-semibold text-[#6B7787]">الموظفون النشطون بالجامعة</p>
+          <div className="relative overflow-hidden bg-white border border-[#E6EAF1] rounded-[14px] p-4 shadow-[0_2px_10px_rgba(11,25,44,0.04)] flex items-start justify-between">
+            <span className="w-[3.5px] h-9 rounded-full bg-[#931A23] absolute right-0 top-4" />
+            <div className="pr-1.5">
+              <p className="text-[12px] font-semibold text-[#64748B]">الموظفون النشطون بالجامعة</p>
               <p className="text-[26px] font-extrabold text-[#931A23] mt-1">{stats.employeeCount}</p>
-              <p className="text-[11px] text-[#6B7787] mt-1">
+              <p className="text-[11px] text-[#64748B] mt-1">
                 {stats.pendingPermissions} إذن حضور/انصراف قيد الاعتماد
               </p>
             </div>
-            <div className="w-10 h-10 rounded-[8px] bg-[#931A23]/10 text-[#931A23] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[11px] bg-[#931A23]/10 text-[#931A23] flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-[#E8ECF2] rounded-[8px] p-4 flex items-start justify-between">
-            <div>
-              <p className="text-[12px] font-semibold text-[#6B7787]">صافي مرتبات الشهر</p>
-              <p className="text-[22px] font-extrabold text-[#0F2239] mt-2">
+          <div className="relative overflow-hidden bg-white border border-[#E6EAF1] rounded-[14px] p-4 shadow-[0_2px_10px_rgba(11,25,44,0.04)] flex items-start justify-between">
+            <span className="w-[3.5px] h-9 rounded-full bg-[#0B192C] absolute right-0 top-4" />
+            <div className="pr-1.5">
+              <p className="text-[12px] font-semibold text-[#64748B]">صافي مرتبات الشهر</p>
+              <p className="text-[22px] font-extrabold text-[#0B192C] mt-2">
                 {formatEGP(stats.totalMonthlyNetPay)}
               </p>
-              <p className="text-[11px] text-[#6B7787] mt-1">شامل التأمينات وضريبة كسب العمل والجزاءات</p>
+              <p className="text-[11px] text-[#64748B] mt-1">شامل التأمينات وضريبة كسب العمل والجزاءات</p>
             </div>
-            <div className="w-10 h-10 rounded-[8px] bg-[#0F2239]/10 text-[#0F2239] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[11px] bg-[#0B192C]/10 text-[#0B192C] flex items-center justify-center shrink-0">
               <Wallet className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-[#E8ECF2] rounded-[8px] p-4 flex items-start justify-between">
-            <div>
-              <p className="text-[12px] font-semibold text-[#6B7787]">قيمة المخزون الحالية ({stats.warehouseCount} مخزن)</p>
+          <div className="relative overflow-hidden bg-white border border-[#E6EAF1] rounded-[14px] p-4 shadow-[0_2px_10px_rgba(11,25,44,0.04)] flex items-start justify-between">
+            <span className="w-[3.5px] h-9 rounded-full bg-[#1F7A4D] absolute right-0 top-4" />
+            <div className="pr-1.5">
+              <p className="text-[12px] font-semibold text-[#64748B]">قيمة المخزون الحالية ({stats.warehouseCount} مخزن)</p>
               <p className="text-[22px] font-extrabold text-[#1F7A4D] mt-2">
                 {formatEGP(stats.totalStockValue)}
               </p>
-              <p className="text-[11px] text-[#6B7787] mt-1">{stats.itemCount} صنف معرّف (مستهلك / مستديم)</p>
+              <p className="text-[11px] text-[#64748B] mt-1">{stats.itemCount} صنف معرّف (مستهلك / مستديم)</p>
             </div>
-            <div className="w-10 h-10 rounded-[8px] bg-[#1F7A4D]/10 text-[#1F7A4D] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[11px] bg-[#1F7A4D]/10 text-[#1F7A4D] flex items-center justify-center shrink-0">
               <Package className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-[#E8ECF2] rounded-[8px] p-4 flex items-start justify-between">
-            <div>
-              <p className="text-[12px] font-semibold text-[#6B7787]">إجمالي الإيرادات (GL)</p>
+          <div className="relative overflow-hidden bg-white border border-[#E6EAF1] rounded-[14px] p-4 shadow-[0_2px_10px_rgba(11,25,44,0.04)] flex items-start justify-between">
+            <span className="w-[3.5px] h-9 rounded-full bg-[#008B9B] absolute right-0 top-4" />
+            <div className="pr-1.5">
+              <p className="text-[12px] font-semibold text-[#64748B]">إجمالي الإيرادات (GL)</p>
               <p className="text-[22px] font-extrabold text-[#008B9B] mt-2">
                 {formatEGP(stats.totalRevenue)}
               </p>
-              <p className="text-[11px] text-[#6B7787] mt-1">
+              <p className="text-[11px] text-[#64748B] mt-1">
                 {stats.accountCount} حساب • {stats.costCenterCount} مركز تكلفة
               </p>
             </div>
-            <div className="w-10 h-10 rounded-[8px] bg-[#008B9B]/10 text-[#008B9B] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[11px] bg-[#008B9B]/10 text-[#008B9B] flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-[#E8ECF2] rounded-[8px] p-4 flex items-start justify-between">
-            <div>
-              <p className="text-[12px] font-semibold text-[#6B7787]">مستقطعات نموذج 41</p>
+          <div className="relative overflow-hidden bg-white border border-[#E6EAF1] rounded-[14px] p-4 shadow-[0_2px_10px_rgba(11,25,44,0.04)] flex items-start justify-between">
+            <span className="w-[3.5px] h-9 rounded-full bg-[#B45309] absolute right-0 top-4" />
+            <div className="pr-1.5">
+              <p className="text-[12px] font-semibold text-[#64748B]">مستقطعات نموذج 41</p>
               <p className="text-[22px] font-extrabold text-[#B45309] mt-2">
                 {formatEGP(stats.totalForm41Withheld)}
               </p>
-              <p className="text-[11px] text-[#6B7787] mt-1">خصم وتحصيل تحت حساب الضريبة</p>
+              <p className="text-[11px] text-[#64748B] mt-1">خصم وتحصيل تحت حساب الضريبة</p>
             </div>
-            <div className="w-10 h-10 rounded-[8px] bg-[#B45309]/10 text-[#B45309] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[11px] bg-[#B45309]/10 text-[#B45309] flex items-center justify-center shrink-0">
               <ClipboardList className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-white border border-[#E8ECF2] rounded-[8px] p-4 flex items-start justify-between">
-            <div>
-              <p className="text-[12px] font-semibold text-[#6B7787]">الفواتير الإلكترونية (EG Compliance)</p>
+          <div className="relative overflow-hidden bg-white border border-[#E6EAF1] rounded-[14px] p-4 shadow-[0_2px_10px_rgba(11,25,44,0.04)] flex items-start justify-between">
+            <span className="w-[3.5px] h-9 rounded-full bg-[#1F7A4D] absolute right-0 top-4" />
+            <div className="pr-1.5">
+              <p className="text-[12px] font-semibold text-[#64748B]">الفواتير الإلكترونية (EG Compliance)</p>
               <p className="text-[26px] font-extrabold text-[#1F7A4D] mt-1">
                 {stats.validEtaInvoices} / {stats.totalSalesInvoices}
               </p>
-              <p className="text-[11px] text-[#6B7787] mt-1">منظومة الضرائب المصرية ETA</p>
+              <p className="text-[11px] text-[#64748B] mt-1">منظومة الضرائب المصرية ETA</p>
             </div>
-            <div className="w-10 h-10 rounded-[8px] bg-[#1F7A4D]/10 text-[#1F7A4D] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-[11px] bg-[#1F7A4D]/10 text-[#1F7A4D] flex items-center justify-center shrink-0">
               <FileCheck2 className="w-5 h-5" />
             </div>
           </div>
@@ -349,7 +357,7 @@ export default async function HomePage() {
               return (
                 <div
                   key={group.id}
-                  className="rounded-[8px] border border-[#E8ECF2] bg-white hover:border-[#931A23]/40 transition-colors flex flex-col overflow-hidden"
+                  className="rounded-[12px] border border-[#E6EAF1] bg-white hover:border-[#931A23]/40 hover:shadow-[0_4px_14px_rgba(11,25,44,0.05)] transition-all flex flex-col overflow-hidden"
                 >
                   <Link
                     href={group.href}

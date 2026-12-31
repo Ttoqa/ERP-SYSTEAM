@@ -277,15 +277,15 @@ export function ErpWorkspaceView({
               key={`${sc.label}-${sc.linkTo}`}
               type="button"
               onClick={() => triggerOpen({ label: sc.label, linkTo: sc.linkTo, type: sc.type, url: sc.url })}
-              className="group flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[7px] bg-[#F8FAFC] hover:bg-[#FFF5F6] border border-[#E8ECF2] hover:border-[#931A23]/45 text-right transition-colors"
+              className="group flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#F8FAFC] hover:bg-[#FFF5F6] border border-[#E6EAF1] hover:border-[#931A23]/45 text-right transition-all hover:shadow-sm"
             >
-              <span className="text-[12.5px] font-bold text-[#0F2239] group-hover:text-[#931A23] truncate">
+              <span className="text-[12.5px] font-bold text-[#0B192C] group-hover:text-[#931A23] truncate">
                 {sc.label}
               </span>
               {sc.url ? (
-                <ExternalLink className="w-3.5 h-3.5 text-[#94A0B0] group-hover:text-[#931A23] shrink-0" />
+                <ExternalLink className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#931A23] shrink-0" />
               ) : (
-                <ArrowUpLeft className="w-3.5 h-3.5 text-[#94A0B0] group-hover:text-[#931A23] shrink-0 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />
+                <ArrowUpLeft className="w-3.5 h-3.5 text-[#94A3B8] group-hover:text-[#931A23] shrink-0 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />
               )}
             </button>
           ))}
@@ -426,10 +426,10 @@ export function ErpWorkspaceView({
         <button
           type="button"
           onClick={() => onSelectTab(null)}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] text-[12.5px] font-extrabold transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[12.5px] font-extrabold transition-all ${
             activeTabId === null
               ? "bg-[#931A23] text-white shadow-sm"
-              : "bg-white text-[#0F2239] border border-[#DCE2EB] hover:border-[#931A23]/50"
+              : "bg-white text-[#0B192C] border border-[#DDE3EC] hover:border-[#931A23]/50"
           }`}
         >
           <LayoutGrid className="w-3.5 h-3.5" />
@@ -441,10 +441,10 @@ export function ErpWorkspaceView({
           return (
             <div
               key={tab.id}
-              className={`inline-flex items-center gap-1.5 pr-3 pl-1.5 py-1.5 rounded-[6px] text-[12px] font-bold transition-colors ${
+              className={`inline-flex items-center gap-1.5 pr-3 pl-1.5 py-1.5 rounded-[10px] text-[12px] font-bold transition-all ${
                 isActive
-                  ? "bg-[#0F2239] text-white shadow-sm"
-                  : "bg-white text-[#3E4A59] border border-[#DCE2EB] hover:border-[#0F2239]/50"
+                  ? "bg-[#0B192C] text-white shadow-sm"
+                  : "bg-white text-[#334155] border border-[#DDE3EC] hover:border-[#0B192C]/45"
               }`}
             >
               <button

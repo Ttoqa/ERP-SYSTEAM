@@ -69,18 +69,18 @@ export default function LoginPage() {
         subtitle="الدخول بحسابات الموظفين المسجلين وصلاحياتهم داخل المنظومة"
       />
 
-      <section className="max-w-[920px] mx-auto px-6 py-10">
-        <div className="bg-white border border-[#E8ECF2] rounded-[10px] shadow-split-card overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      <section className="max-w-[920px] mx-auto px-6 py-8">
+        <div className="bg-white border border-[#E6EAF1] rounded-[16px] shadow-[0_12px_32px_rgba(11,25,44,0.08)] overflow-hidden grid grid-cols-1 md:grid-cols-12">
           {/* Right Panel: Form */}
           <div className="md:col-span-7 p-7 sm:p-9 flex flex-col justify-center">
-            <h2 className="text-[20px] font-extrabold text-[#0F2239]">بيانات الدخول</h2>
-            <p className="text-[12px] text-[#6B7787] mt-1">
+            <h2 className="text-[20px] font-extrabold text-[#0B192C]">بيانات الدخول</h2>
+            <p className="text-[12px] text-[#64748B] mt-1">
               اختاري حساب الموظف المسجل أو أدخلي البريد الإلكتروني / كود الموظف
             </p>
 
             {/* Dynamic Real Employee Accounts Switcher */}
             {accounts.length > 0 && (
-              <div className="mt-5 p-1.5 bg-[#F2F4F8] rounded-[8px] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="mt-5 p-1.5 bg-[#F4F6FA] border border-[#E6EAF1] rounded-[12px] grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {accounts.map((acc) => {
                   const active = email.trim().toLowerCase() === acc.email.toLowerCase();
                   return (
@@ -91,10 +91,10 @@ export default function LoginPage() {
                         setEmail(acc.email);
                         setError(null);
                       }}
-                      className={`p-2.5 rounded-[6px] text-right transition-all flex items-center gap-2 ${
+                      className={`p-2.5 rounded-[9px] text-right transition-all flex items-center gap-2 ${
                         active
-                          ? "bg-white text-[#0F2239] shadow-segmented-pill border border-[#931A23]/30"
-                          : "text-[#475569] hover:text-[#0F2239] hover:bg-white/60"
+                          ? "bg-white text-[#0B192C] shadow-sm border border-[#931A23]/35"
+                          : "text-[#475569] hover:text-[#0B192C] hover:bg-white/70"
                       }`}
                     >
                       <UserCheck
@@ -178,11 +178,11 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {/* Left Panel: Campus Gate Image + Deep Navy Scrim + Circular NMU Emblem */}
+          {/* Left Panel: Campus Gate Image + Executive Navy Scrim + Circular NMU Emblem */}
           <div
             className="md:col-span-5 relative min-h-[280px] md:min-h-[440px] p-6 flex flex-col justify-between text-white"
             style={{
-              backgroundImage: `linear-gradient(180deg, rgba(15, 34, 57, 0.68) 0%, rgba(11, 24, 41, 0.92) 100%), url('/images/nmu-campus-gate.jpg')`,
+              backgroundImage: `linear-gradient(175deg, rgba(11, 25, 44, 0.72) 0%, rgba(11, 25, 44, 0.94) 100%), url('/images/nmu-campus-gate.jpg')`,
               backgroundSize: "cover",
               backgroundPosition: "center",
             }}
